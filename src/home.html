@@ -50,6 +50,7 @@
 <li>A separate Stainless profile and Keychain identity, plus <a href="docs/profile-isolation/">managed Standard, Incognito and memory-only Guest profiles</a> with backup, restore and startup Safe Mode.</li>
 <li>Opt-in automatic updates with hash verification and failed-launch rollback.</li>
 <li>A command palette (<kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>), a keyboard shortcut editor and <a href="docs/keymaps/">portable keymaps</a>.</li>
+<li>Lighter on memory: in a <a href="docs/benchmarks/">measured headless benchmark</a> on 1, 10 and 20 live sites, preview 11 used 16% to 22% less memory than Chrome for Testing built on almost the same Chromium, with the same page load times.</li>
 <li>A read-only <a href="docs/resource-overview/">resource overview</a>, <a href="docs/history-privacy/">local-only saved history</a> and <a href="docs/internal-urls/"><code>stainless://</code> addresses</a>.</li>
 <li>Experimental, opt-in <a href="docs/web-push-self-hosting/">self-hosted Web Push</a> and <a href="docs/local-services/">local services</a> for translation, speech, captions and OCR.</li>
 </ul>
@@ -61,6 +62,7 @@
 <li>Google Safe Browsing and Google's password-leak checks are removed. Threat lists block known dangerous domains, but can't scan downloads or recognize new dangerous pages.</li>
 <li>Automatic updates trust HTTPS and GitHub, not signed update metadata.</li>
 <li>Widevine and proprietary codecs aren't included.</li>
+<li>Lower memory doesn't mean lower CPU: the same <a href="docs/benchmarks/">benchmark</a> measured 14% to 15% more CPU than Chrome for Testing while loading 10 or 20 tabs.</li>
 <li>Removing Google services isn't a complete privacy product. Encrypted profiles, privacy containers, fingerprint protection and Tor are later roadmap work.</li>
 </ul>
 <p><a href="docs/degoogling/">Read about feature availability</a> before relying on Stainless.</p>
