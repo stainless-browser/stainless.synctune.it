@@ -1,15 +1,15 @@
 <section class="hero" aria-labelledby="hero-title">
 <div class="container hero-inner">
 <div class="hero-copy">
-<p class="eyebrow">Preview for Apple Silicon Macs</p>
+<p class="eyebrow">Free and open source, for Apple Silicon Macs</p>
 <h1 id="hero-title">Stainless</h1>
-<p class="lead">Chromium without Google's services, ads or a required account. Free and open source.</p>
-<p>Stainless builds Chromium from a pinned source revision and strips out sign-in, sync, Safe Browsing and the other Google-backed features. There are no sponsored placements or behavioral tracking, and it only updates itself if you turn that on.</p>
+<p class="lead">Chrome's engine, without Google.</p>
+<p>The Chromium you already know, minus Google sign-in, sync, telemetry and the ad business behind it. No account needed. And in our benchmark it used up to 22% less memory.</p>
 <div class="actions">
-<a class="button button-primary" href="https://github.com/stainless-browser/stainless/releases">Download a preview</a>
-<a class="button button-secondary" href="docs/install-macos/">Install guide</a>
+<a class="button button-primary" href="https://github.com/stainless-browser/stainless/releases">Download for Mac</a>
+<a class="button button-secondary" href="#install">How to install</a>
 </div>
-<p class="fine-print">Previews are unsigned and unnotarized. They target macOS 13 or newer, but only macOS 26.6 has been tested. <a href="docs/status/">Project status</a>.</p>
+<p class="fine-print">Early preview, unsigned. <a href="docs/status/">See what works today</a>.</p>
 </div>
 <img class="hero-logo" src="assets/stainless-logo-640.webp" width="320" height="320" alt="The Stainless logo: a brushed-steel S with a teal edge">
 </div>
@@ -17,23 +17,23 @@
 
 <section class="section" id="why" aria-labelledby="why-title">
 <div class="container">
-<h2 id="why-title">Why Stainless</h2>
+<h2 id="why-title">Why switch</h2>
 <ul class="cards">
 <li class="card">
-<h3>It's Chromium itself</h3>
-<p>Stainless builds Chromium's full <code>chrome</code> target. There's no Electron, system WebView or relabeled Chrome binary underneath, so Chromium's sandbox, site isolation and certificate checks all still apply.</p>
+<h3>Sites render like in Chrome</h3>
+<p>It's real Chromium, not a wrapper. Same rendering engine, same DevTools, same sandbox and site isolation.</p>
 </li>
 <li class="card">
-<h3>Google's services are gone</h3>
-<p>Sign-in, sync, Safe Browsing and the other Google-backed services are removed. Search uses DuckDuckGo until you choose another engine. Metrics reporting is off and can't be turned on, and Stainless sends no telemetry of its own.</p>
+<h3>Nothing reports to Google</h3>
+<p>No sign-in, no sync, no Safe Browsing lookups, no metrics. Stainless adds no telemetry of its own.</p>
 </li>
 <li class="card">
-<h3>It stays out of Chrome's way</h3>
-<p>Stainless has its own app identity, profile folder and Keychain items. It only reads Chrome or Chromium data when you import it.</p>
+<h3>Lighter than Chrome</h3>
+<p>16% to 22% less memory than Chrome for Testing on the same tabs, with pages loading just as fast. <a href="docs/benchmarks/">See the benchmark</a>.</p>
 </li>
 <li class="card">
-<h3>You can check the build</h3>
-<p>The Chromium revision, toolchains and every Stainless patch are pinned in the public repository. Each package ships with its build manifest, checksums and third-party notices.</p>
+<h3>Nothing hidden</h3>
+<p>Every patch on top of Chromium is public. Each release ships with checksums and its build manifest.</p>
 </li>
 </ul>
 </div>
@@ -42,30 +42,24 @@
 <section class="section section-alt" id="features" aria-labelledby="features-title">
 <div class="container split">
 <div>
-<h2 id="features-title">In the newest preview</h2>
+<h2 id="features-title">What you get</h2>
 <ul class="checklist">
-<li>Normal Chromium browsing, with tabs, bookmarks, history, downloads, PDF, Incognito and DevTools.</li>
-<li>No built-in Google services. The <a href="docs/degoogling/">feature availability page</a> lists what that breaks.</li>
-<li>On-device <a href="docs/threat-protection/">blocking of known phishing and malware domains</a>, plus an opt-in check for breached passwords.</li>
-<li>Its own profile and Keychain identity, with <a href="docs/profile-isolation/">Standard, Incognito and memory-only Guest profiles</a>, backup and restore, and a Safe Mode for bad startups.</li>
-<li>Opt-in automatic updates that check the download's hash and roll back if the new version won't launch.</li>
-<li>A command palette (<kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>), a shortcut editor and <a href="docs/keymaps/">keymaps you can export and import</a>.</li>
-<li>Less memory than Chrome. In a <a href="docs/benchmarks/">headless benchmark</a> with 1, 10 and 20 live sites, preview 11 used 16% to 22% less than Chrome for Testing on almost the same Chromium, and pages loaded just as fast.</li>
-<li>A <a href="docs/resource-overview/">resource overview</a> of tabs and processes, <a href="docs/history-privacy/">history that stays on your Mac</a> and <a href="docs/internal-urls/"><code>stainless://</code> pages</a>.</li>
-<li>Experimental and off by default: <a href="docs/web-push-self-hosting/">Web Push through your own server</a> and <a href="docs/local-services/">on-device translation, speech, captions and OCR</a>.</li>
+<li>A command palette on <kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> and <a href="docs/keymaps/">shortcuts you can remap and export</a>.</li>
+<li><a href="docs/profile-isolation/">Separate profiles</a>, a memory-only Guest mode, backups and a Safe Mode if startup goes wrong.</li>
+<li><a href="docs/threat-protection/">On-device blocking</a> of known phishing and malware sites.</li>
+<li>Optional automatic updates that roll back if a new version won't start.</li>
+<li>Experimental <a href="docs/local-services/">on-device translation, captions and OCR</a>.</li>
 </ul>
 </div>
 <div>
-<h2 id="tradeoffs-title">What you give up</h2>
+<h2 id="tradeoffs-title">Before you switch</h2>
 <ul class="notes">
-<li>Previews are unsigned, unnotarized and Apple Silicon only. Phase 1 verification isn't finished.</li>
-<li>There's no Google Safe Browsing and no Google password-leak check. The threat lists block known bad domains, but they can't scan downloads or catch a phishing page that isn't on a list yet.</li>
-<li>Automatic updates trust HTTPS and GitHub. The update metadata isn't signed.</li>
-<li>No Widevine, so most paid streaming won't play, and no proprietary codecs.</li>
-<li>It uses more CPU. The same <a href="docs/benchmarks/">benchmark</a> measured 14% to 15% more CPU time than Chrome for Testing while loading 10 or 20 tabs.</li>
-<li>Removing Google's services doesn't make a browser private on its own. Encrypted profiles, containers, fingerprint protection and Tor are on the roadmap, not in the app.</li>
+<li>It's a preview. macOS will warn you on first launch because the app isn't notarized yet.</li>
+<li>No Widevine, so Netflix-style streaming won't play.</li>
+<li>No Google Safe Browsing. Local lists catch known bad sites, not brand-new ones.</li>
+<li>It uses a bit more CPU than Chrome while loading many tabs.</li>
 </ul>
-<p>Read <a href="docs/degoogling/">feature availability</a> before you switch.</p>
+<p><a href="docs/degoogling/">Full list of what's different</a>.</p>
 </div>
 </div>
 </section>
@@ -73,26 +67,18 @@
 <section class="section" id="install" aria-labelledby="install-title">
 <div class="container split">
 <div>
-<h2 id="install-title">Install a preview</h2>
+<h2 id="install-title">Install</h2>
 <ol class="steps">
-<li>From <a href="https://github.com/stainless-browser/stainless/releases">Releases</a>, download the newest <code>Stainless-VERSION-macos-arm64.dmg</code> and its <code>SHA256SUMS</code>.</li>
-<li>Check that the image's hash matches its line in <code>SHA256SUMS</code>:
-<pre class="code"><code>shasum -a 256 Stainless-VERSION-macos-arm64.dmg</code></pre></li>
-<li>Open the image, drag <strong>Stainless</strong> to <strong>Applications</strong>, eject the image and open Stainless from Applications.</li>
-<li>If macOS blocks the first launch because the app isn't notarized and your hash matched, try to open it once, then go to <strong>System Settings &gt; Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>. Don't disable Gatekeeper, and don't open an app that macOS says is damaged or malware.</li>
+<li>Download the newest <code>.dmg</code> from <a href="https://github.com/stainless-browser/stainless/releases">Releases</a>.</li>
+<li>Drag <strong>Stainless</strong> to <strong>Applications</strong> and open it.</li>
+<li>If macOS blocks it, go to <strong>System Settings &gt; Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>.</li>
 </ol>
-<p>The <a href="docs/install-macos/">macOS install guide</a> covers updates, backups, recovery and removal.</p>
+<p>Want to verify the download first? The <a href="docs/install-macos/">install guide</a> shows how to check its hash.</p>
 </div>
 <div id="build">
-<h2 id="build-title">Build from source</h2>
-<p>You need an Apple Silicon Mac with Xcode 26.6 or newer (the full app), the macOS 26.5 SDK or newer, an APFS volume, 16 GiB of memory (32 GiB is better) and 100 GiB of free disk. You don't need a paid Apple account or a signing certificate.</p>
-<pre class="code"><code>git clone https://github.com/stainless-browser/stainless.git
-cd stainless
-./tools/stainless doctor
-./tools/stainless bootstrap
-./tools/stainless build</code></pre>
-<p><code>doctor</code> checks the Mac, Xcode, SDK, Rust, memory and disk. <code>bootstrap</code> fetches the pinned Chromium and applies the patches, which can take hours. <code>build</code> builds Chromium, ChromeDriver and the updater.</p>
-<p><code>build</code>, <code>test</code> and <code>package</code> open native macOS windows, so run them on a <a href="docs/build-macos/#native-macos-gui-test-isolation">separate macOS test machine or VM</a>, not the Mac you're typing on. Details are in the <a href="docs/build-macos/">build guide</a>.</p>
+<h2 id="build-title">Build it yourself</h2>
+<p>You need an Apple Silicon Mac with Xcode and 100 GiB of free disk, but no Apple developer account. Three commands check your setup, fetch Chromium with the patches and build it.</p>
+<p><a href="docs/build-macos/">Read the build guide</a>.</p>
 </div>
 </div>
 </section>
@@ -100,36 +86,13 @@ cd stainless
 <section class="section section-alt" id="roadmap" aria-labelledby="roadmap-title">
 <div class="container">
 <h2 id="roadmap-title">What's next</h2>
-<p class="section-lead">Stainless is unfinished. Today it's a de-Googled Chromium for Apple Silicon Macs. Identities, privacy controls, local AI and agents you can audit come in later phases. Linux and Windows come after that.</p>
-<ul class="link-list">
-<li><a href="docs/roadmap/">Roadmap</a>: the phases, the decisions behind them and what's out of scope.</li>
-<li><a href="docs/status/">Project status</a>: what each preview includes and which release gates are still open.</li>
-<li><a href="docs/phase-one/">Phase 1 contract</a>: the baseline architecture and the evidence each release needs.</li>
-</ul>
+<p class="section-lead">Separate identities, stronger privacy controls, local AI and agents you can audit. Linux and Windows after that. <a href="docs/roadmap/">See the roadmap</a>.</p>
 </div>
 </section>
 
 <section class="section" id="contribute" aria-labelledby="contribute-title">
 <div class="container">
-<h2 id="contribute-title">Contributing</h2>
-<p class="section-lead">One person maintains Stainless, so help is welcome. You're responsible for what you submit, including code, docs and assets written with AI tools.</p>
-<ul class="cards">
-<li class="card">
-<h3><a href="docs/contributing/">Contribute</a></h3>
-<p>Set up a checkout, pick an issue, run the checks and open a pull request.</p>
-</li>
-<li class="card">
-<h3><a href="docs/security/">Report a vulnerability</a></h3>
-<p>Report it privately through GitHub, not in a public issue.</p>
-</li>
-<li class="card">
-<h3><a href="docs/accessibility/">Accessibility</a></h3>
-<p>What contributions should meet, known gaps and how to report a barrier.</p>
-</li>
-<li class="card">
-<h3><a href="docs/code-of-conduct/">Code of Conduct</a></h3>
-<p>Everyone who takes part follows the Contributor Covenant.</p>
-</li>
-</ul>
+<h2 id="contribute-title">Help build it</h2>
+<p class="section-lead">One person maintains Stainless, and every pull request helps. Start with the <a href="docs/contributing/">contributing guide</a>. Found a security issue? <a href="docs/security/">Report it privately</a>.</p>
 </div>
 </section>
