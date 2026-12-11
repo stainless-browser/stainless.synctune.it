@@ -3,13 +3,13 @@
 <div class="hero-copy">
 <p class="eyebrow">Preview for Apple Silicon Macs</p>
 <h1 id="hero-title">Stainless</h1>
-<p class="lead">A free, Chromium-based browser for developers, agent builders and privacy-conscious people.</p>
-<p>Real Chromium, built from a pinned source revision with Google's built-in services removed and an opt-in updater. The goal: use the web without ads, sponsored placements, behavioral tracking or a mandatory account.</p>
+<p class="lead">Chromium without Google's services, ads or a required account. Free and open source.</p>
+<p>Stainless builds Chromium from a pinned source revision and strips out sign-in, sync, Safe Browsing and the other Google-backed features. There are no sponsored placements or behavioral tracking, and it only updates itself if you turn that on.</p>
 <div class="actions">
 <a class="button button-primary" href="https://github.com/stainless-browser/stainless/releases">Download a preview</a>
-<a class="button button-secondary" href="docs/install-macos/">Read the install guide</a>
+<a class="button button-secondary" href="docs/install-macos/">Install guide</a>
 </div>
-<p class="fine-print">Previews are unsigned, unnotarized prereleases for macOS 13 or newer. Only macOS 26.6 has been verified. <a href="docs/status/">See project status</a>.</p>
+<p class="fine-print">Previews are unsigned and unnotarized. They target macOS 13 or newer, but only macOS 26.6 has been tested. <a href="docs/status/">Project status</a>.</p>
 </div>
 <img class="hero-logo" src="assets/stainless-logo-640.webp" width="320" height="320" alt="The Stainless logo: a brushed-steel S with a teal edge">
 </div>
@@ -20,20 +20,20 @@
 <h2 id="why-title">Why Stainless</h2>
 <ul class="cards">
 <li class="card">
-<h3>Real Chromium, not a wrapper</h3>
-<p>Stainless builds Chromium's full <code>chrome</code> target from a pinned revision. It isn't Electron, a system WebView or a rebranded binary, and it keeps Chromium's sandboxing, site isolation and certificate validation.</p>
+<h3>It's Chromium itself</h3>
+<p>Stainless builds Chromium's full <code>chrome</code> target. There's no Electron, system WebView or relabeled Chrome binary underneath, so Chromium's sandbox, site isolation and certificate checks all still apply.</p>
 </li>
 <li class="card">
-<h3>No Google services built in</h3>
-<p>Sign-in, sync, Safe Browsing and other Google-backed services are removed. Search falls back to DuckDuckGo until you pick a provider, metrics consent is forced off and Stainless adds no telemetry endpoint.</p>
+<h3>Google's services are gone</h3>
+<p>Sign-in, sync, Safe Browsing and the other Google-backed services are removed. Search uses DuckDuckGo until you choose another engine. Metrics reporting is off and can't be turned on, and Stainless sends no telemetry of its own.</p>
 </li>
 <li class="card">
-<h3>Separate from Chrome</h3>
-<p>Stainless has its own app identity, profile folder and Keychain items, and never imports Chrome or Chromium data implicitly.</p>
+<h3>It stays out of Chrome's way</h3>
+<p>Stainless has its own app identity, profile folder and Keychain items. It only reads Chrome or Chromium data when you import it.</p>
 </li>
 <li class="card">
-<h3>Auditable</h3>
-<p>The Chromium revision, toolchains and every downstream patch are pinned and reviewable in the open. Each package ships build manifests, checksums and third-party notices.</p>
+<h3>You can check the build</h3>
+<p>The Chromium revision, toolchains and every Stainless patch are pinned in the public repository. Each package ships with its build manifest, checksums and third-party notices.</p>
 </li>
 </ul>
 </div>
@@ -44,28 +44,28 @@
 <div>
 <h2 id="features-title">In the newest preview</h2>
 <ul class="checklist">
-<li>Everyday Chromium browsing: tabs and windows, bookmarks, history, find and zoom, downloads, print and PDF, settings, Incognito and DevTools.</li>
-<li>Built-in Google services removed, with the <a href="docs/degoogling/">gaps documented</a>.</li>
-<li>On-device <a href="docs/threat-protection/">threat-list blocking and opt-in password breach checks</a>.</li>
-<li>A separate Stainless profile and Keychain identity, plus <a href="docs/profile-isolation/">managed Standard, Incognito and memory-only Guest profiles</a> with backup, restore and startup Safe Mode.</li>
-<li>Opt-in automatic updates with hash verification and failed-launch rollback.</li>
-<li>A command palette (<kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>), a keyboard shortcut editor and <a href="docs/keymaps/">portable keymaps</a>.</li>
-<li>Lighter on memory: in a <a href="docs/benchmarks/">measured headless benchmark</a> on 1, 10 and 20 live sites, preview 11 used 16% to 22% less memory than Chrome for Testing built on almost the same Chromium, with the same page load times.</li>
-<li>A read-only <a href="docs/resource-overview/">resource overview</a>, <a href="docs/history-privacy/">local-only saved history</a> and <a href="docs/internal-urls/"><code>stainless://</code> addresses</a>.</li>
-<li>Experimental, opt-in <a href="docs/web-push-self-hosting/">self-hosted Web Push</a> and <a href="docs/local-services/">local services</a> for translation, speech, captions and OCR.</li>
+<li>Normal Chromium browsing, with tabs, bookmarks, history, downloads, PDF, Incognito and DevTools.</li>
+<li>No built-in Google services. The <a href="docs/degoogling/">feature availability page</a> lists what that breaks.</li>
+<li>On-device <a href="docs/threat-protection/">blocking of known phishing and malware domains</a>, plus an opt-in check for breached passwords.</li>
+<li>Its own profile and Keychain identity, with <a href="docs/profile-isolation/">Standard, Incognito and memory-only Guest profiles</a>, backup and restore, and a Safe Mode for bad startups.</li>
+<li>Opt-in automatic updates that check the download's hash and roll back if the new version won't launch.</li>
+<li>A command palette (<kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>), a shortcut editor and <a href="docs/keymaps/">keymaps you can export and import</a>.</li>
+<li>Less memory than Chrome. In a <a href="docs/benchmarks/">headless benchmark</a> with 1, 10 and 20 live sites, preview 11 used 16% to 22% less than Chrome for Testing on almost the same Chromium, and pages loaded just as fast.</li>
+<li>A <a href="docs/resource-overview/">resource overview</a> of tabs and processes, <a href="docs/history-privacy/">history that stays on your Mac</a> and <a href="docs/internal-urls/"><code>stainless://</code> pages</a>.</li>
+<li>Experimental and off by default: <a href="docs/web-push-self-hosting/">Web Push through your own server</a> and <a href="docs/local-services/">on-device translation, speech, captions and OCR</a>.</li>
 </ul>
 </div>
 <div>
-<h2 id="tradeoffs-title">Know the tradeoffs</h2>
+<h2 id="tradeoffs-title">What you give up</h2>
 <ul class="notes">
-<li>Previews are unsigned, unnotarized, Apple Silicon only and still in Phase 1 verification.</li>
-<li>Google Safe Browsing and Google's password-leak checks are removed. Threat lists block known dangerous domains, but can't scan downloads or recognize new dangerous pages.</li>
-<li>Automatic updates trust HTTPS and GitHub, not signed update metadata.</li>
-<li>Widevine and proprietary codecs aren't included.</li>
-<li>Lower memory doesn't mean lower CPU: the same <a href="docs/benchmarks/">benchmark</a> measured 14% to 15% more CPU than Chrome for Testing while loading 10 or 20 tabs.</li>
-<li>Removing Google services isn't a complete privacy product. Encrypted profiles, privacy containers, fingerprint protection and Tor are later roadmap work.</li>
+<li>Previews are unsigned, unnotarized and Apple Silicon only. Phase 1 verification isn't finished.</li>
+<li>There's no Google Safe Browsing and no Google password-leak check. The threat lists block known bad domains, but they can't scan downloads or catch a phishing page that isn't on a list yet.</li>
+<li>Automatic updates trust HTTPS and GitHub. The update metadata isn't signed.</li>
+<li>No Widevine, so most paid streaming won't play, and no proprietary codecs.</li>
+<li>It uses more CPU. The same <a href="docs/benchmarks/">benchmark</a> measured 14% to 15% more CPU time than Chrome for Testing while loading 10 or 20 tabs.</li>
+<li>Removing Google's services doesn't make a browser private on its own. Encrypted profiles, containers, fingerprint protection and Tor are on the roadmap, not in the app.</li>
 </ul>
-<p><a href="docs/degoogling/">Read about feature availability</a> before relying on Stainless.</p>
+<p>Read <a href="docs/degoogling/">feature availability</a> before you switch.</p>
 </div>
 </div>
 </section>
@@ -76,59 +76,59 @@
 <h2 id="install-title">Install a preview</h2>
 <ol class="steps">
 <li>From <a href="https://github.com/stainless-browser/stainless/releases">Releases</a>, download the newest <code>Stainless-VERSION-macos-arm64.dmg</code> and its <code>SHA256SUMS</code>.</li>
-<li>Compare the image's hash with its <code>SHA256SUMS</code> entry:
+<li>Check that the image's hash matches its line in <code>SHA256SUMS</code>:
 <pre class="code"><code>shasum -a 256 Stainless-VERSION-macos-arm64.dmg</code></pre></li>
-<li>Open the image, drag <strong>Stainless</strong> to <strong>Applications</strong>, eject the image and launch Stainless from Applications.</li>
-<li>If macOS blocks the first launch because the app isn't notarized and your hash matched, try to open it once, then go to <strong>System Settings &gt; Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>. Never disable Gatekeeper, and don't open an app that macOS reports as damaged or malware.</li>
+<li>Open the image, drag <strong>Stainless</strong> to <strong>Applications</strong>, eject the image and open Stainless from Applications.</li>
+<li>If macOS blocks the first launch because the app isn't notarized and your hash matched, try to open it once, then go to <strong>System Settings &gt; Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>. Don't disable Gatekeeper, and don't open an app that macOS says is damaged or malware.</li>
 </ol>
-<p>Updates, backups, recovery and removal are covered in the <a href="docs/install-macos/">macOS install guide</a>.</p>
+<p>The <a href="docs/install-macos/">macOS install guide</a> covers updates, backups, recovery and removal.</p>
 </div>
 <div id="build">
 <h2 id="build-title">Build from source</h2>
-<p>You need an Apple Silicon Mac with full Xcode 26.6 or newer, the macOS 26.5 SDK or newer, an APFS volume, 16 GiB of memory (32 GiB recommended) and at least 100 GiB of free disk. No paid Apple account or signing credential is required.</p>
+<p>You need an Apple Silicon Mac with Xcode 26.6 or newer (the full app), the macOS 26.5 SDK or newer, an APFS volume, 16 GiB of memory (32 GiB is better) and 100 GiB of free disk. You don't need a paid Apple account or a signing certificate.</p>
 <pre class="code"><code>git clone https://github.com/stainless-browser/stainless.git
 cd stainless
 ./tools/stainless doctor
 ./tools/stainless bootstrap
 ./tools/stainless build</code></pre>
 <p><code>doctor</code> checks the Mac, Xcode, SDK, Rust, memory and disk. <code>bootstrap</code> fetches the pinned Chromium and applies the patches, which can take hours. <code>build</code> builds Chromium, ChromeDriver and the updater.</p>
-<p><code>build</code>, <code>test</code> and <code>package</code> launch native macOS processes, so run them only on a <a href="docs/build-macos/#native-macos-gui-test-isolation">dedicated macOS test host or VM</a>. The <a href="docs/build-macos/">build guide</a> has the details.</p>
+<p><code>build</code>, <code>test</code> and <code>package</code> open native macOS windows, so run them on a <a href="docs/build-macos/#native-macos-gui-test-isolation">separate macOS test machine or VM</a>, not the Mac you're typing on. Details are in the <a href="docs/build-macos/">build guide</a>.</p>
 </div>
 </div>
 </section>
 
 <section class="section section-alt" id="roadmap" aria-labelledby="roadmap-title">
 <div class="container">
-<h2 id="roadmap-title">Where Stainless is going</h2>
-<p class="section-lead">Stainless is a work in progress. Today it's the real Chromium browser for Apple Silicon Macs. Identities, privacy controls, local AI and auditable agents arrive in later phases, and Linux and Windows are later targets.</p>
+<h2 id="roadmap-title">What's next</h2>
+<p class="section-lead">Stainless is unfinished. Today it's a de-Googled Chromium for Apple Silicon Macs. Identities, privacy controls, local AI and agents you can audit come in later phases. Linux and Windows come after that.</p>
 <ul class="link-list">
-<li><a href="docs/roadmap/">Roadmap</a>: delivery phases, decisions and non-goals.</li>
-<li><a href="docs/status/">Project status</a>: what each preview includes and which release gates are open.</li>
-<li><a href="docs/phase-one/">Phase 1 contract</a>: the baseline architecture and release evidence.</li>
+<li><a href="docs/roadmap/">Roadmap</a>: the phases, the decisions behind them and what's out of scope.</li>
+<li><a href="docs/status/">Project status</a>: what each preview includes and which release gates are still open.</li>
+<li><a href="docs/phase-one/">Phase 1 contract</a>: the baseline architecture and the evidence each release needs.</li>
 </ul>
 </div>
 </section>
 
 <section class="section" id="contribute" aria-labelledby="contribute-title">
 <div class="container">
-<h2 id="contribute-title">Get involved</h2>
-<p class="section-lead">Contributions are welcome. Stainless has a single maintainer, and you're responsible for everything you contribute, including AI-assisted code, docs and assets.</p>
+<h2 id="contribute-title">Contributing</h2>
+<p class="section-lead">One person maintains Stainless, so help is welcome. You're responsible for what you submit, including code, docs and assets written with AI tools.</p>
 <ul class="cards">
 <li class="card">
 <h3><a href="docs/contributing/">Contribute</a></h3>
-<p>Set up, find work, run the checks and open a pull request.</p>
+<p>Set up a checkout, pick an issue, run the checks and open a pull request.</p>
 </li>
 <li class="card">
 <h3><a href="docs/security/">Report a vulnerability</a></h3>
-<p>Report privately through GitHub, never in public issues.</p>
+<p>Report it privately through GitHub, not in a public issue.</p>
 </li>
 <li class="card">
 <h3><a href="docs/accessibility/">Accessibility</a></h3>
-<p>Targets for contributions, known limitations and how to report a barrier.</p>
+<p>What contributions should meet, known gaps and how to report a barrier.</p>
 </li>
 <li class="card">
 <h3><a href="docs/code-of-conduct/">Code of Conduct</a></h3>
-<p>Everyone taking part follows the Contributor Covenant.</p>
+<p>Everyone who takes part follows the Contributor Covenant.</p>
 </li>
 </ul>
 </div>

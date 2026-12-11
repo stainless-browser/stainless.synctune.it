@@ -3,7 +3,7 @@
 export const site = {
   name: "Stainless",
   origin: "https://stainless.synctune.it",
-  description: "Stainless is a free, Chromium-based browser for Apple Silicon Macs, built without Google's services, ads, tracking or a mandatory account.",
+  description: "Stainless is a free Chromium browser for Apple Silicon Macs with Google's services removed. No ads, no tracking, no account needed.",
 };
 
 export const upstream = {
