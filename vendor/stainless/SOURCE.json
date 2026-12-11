@@ -1,8 +1,8 @@
 {
   "repository": "stainless-browser/stainless",
   "ref": "origin/docs/benchmark-vs-chrome",
-  "commit": "00f3f60590a958ad9b2dd3c5ebfd5e61292721f9",
-  "committedAt": "2026-12-11T17:43:22+01:00",
+  "commit": "502f0ed126560cb33fa210478add9e6459d939c1",
+  "committedAt": "2026-12-11T17:54:36+01:00",
   "version": "0.1.0-preview.11",
   "documents": {
     "docs/README.md": "c0a5cb6054e939a300ab99e72932631fbfeff2a413c180a9621647808a11484e",
@@ -17,7 +17,7 @@
     "docs/history-privacy.md": "53c0cb59de50c7e23e38c25b0d7f5d97126aa3d0b61721a4840da21ac0433472",
     "docs/internal-urls.md": "a40ebb5ce631cb0087bb3c5097c8674c6319a84e7ed403300740380facd0a368",
     "docs/resource-overview.md": "3b941021ea701d3c5710fe349ddd8076efe21878c19c528f2262d45c07098814",
-    "docs/benchmarks.md": "f9a99da08a26d458b702abfdafe8e364bf0d35fe94756ac222b30120ed6b378f",
+    "docs/benchmarks.md": "79bb9bac61f575300d6e27fb82e41f137af0ddcf1f499b9178adc41e44da1cc9",
     "docs/settings-transfer.md": "8c0c7e5cf2e1d43b159bd8bd433311a3d1092507102919f6047c2c4a5483c1ec",
     "docs/keymaps.md": "7442ce63e7b687d5e6f5d0ddedd3b802ad2d5401b21c75aa06395e996bb1cab2",
     "docs/web-push-self-hosting.md": "e36c1a9080316ceecf48876c79047bf039cff201a86db7703c91521e7ae709b0",
