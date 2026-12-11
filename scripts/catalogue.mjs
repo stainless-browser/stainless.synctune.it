@@ -3,7 +3,7 @@
 export const site = {
   name: "Stainless",
   origin: "https://stainless.synctune.it",
-  description: "Stainless is a free, Chromium-based browser for Apple Silicon Macs, built without Google's services, ads, tracking or a mandatory account.",
+  description: "Stainless is a free Chromium browser for Apple Silicon Macs with Google's services removed. No ads, no tracking, no account needed.",
 };
 
 export const upstream = {
@@ -20,6 +20,7 @@ export const sections = [
       { source: "docs/README.md", path: "docs/", label: "Docs overview" },
       { source: "docs/status.md", path: "docs/status/", label: "Project status" },
       { source: "docs/install-macos.md", path: "docs/install-macos/", label: "Install, update and remove" },
+      { source: "docs/first-run-setup.md", path: "docs/first-run-setup/", label: "First-run setup" },
     ],
   },
   {
@@ -28,9 +29,13 @@ export const sections = [
       { source: "docs/degoogling.md", path: "docs/degoogling/", label: "Feature availability" },
       { source: "docs/threat-protection.md", path: "docs/threat-protection/", label: "Threat lists and breach checks" },
       { source: "docs/profile-isolation.md", path: "docs/profile-isolation/", label: "Profiles, modes and recovery" },
+      { source: "docs/session-restore.md", path: "docs/session-restore/", label: "Session restore" },
+      { source: "docs/site-compatibility.md", path: "docs/site-compatibility/", label: "Site compatibility" },
       { source: "docs/history-privacy.md", path: "docs/history-privacy/", label: "Saved-history privacy" },
       { source: "docs/internal-urls.md", path: "docs/internal-urls/", label: "Internal addresses" },
       { source: "docs/resource-overview.md", path: "docs/resource-overview/", label: "Resource overview" },
+      { source: "docs/benchmarks.md", path: "docs/benchmarks/", label: "Resource benchmark" },
+      { source: "docs/settings-transfer.md", path: "docs/settings-transfer/", label: "Settings transfer" },
       { source: "docs/keymaps.md", path: "docs/keymaps/", label: "Portable keymaps" },
       { source: "docs/web-push-self-hosting.md", path: "docs/web-push-self-hosting/", label: "Self-hosted Web Push" },
     ],
@@ -43,6 +48,7 @@ export const sections = [
       { source: "docs/compile-cache.md", path: "docs/compile-cache/", label: "Compile cache" },
       { source: "docs/local-services.md", path: "docs/local-services/", label: "Local services" },
       { source: "docs/phase-one.md", path: "docs/phase-one/", label: "Phase 1 contract" },
+      { source: "docs/architecture-threat-model.md", path: "docs/architecture-threat-model/", label: "Architecture and threat model" },
       { source: "docs/update-verification.md", path: "docs/update-verification/", label: "Update verification" },
       { source: "docs/releasing.md", path: "docs/releasing/", label: "Releasing" },
     ],
@@ -52,6 +58,7 @@ export const sections = [
     pages: [
       { source: "docs/roadmap.md", path: "docs/roadmap/", label: "Roadmap" },
       { source: "docs/decisions-q-and-a.md", path: "docs/decisions-q-and-a/", label: "Decisions Q&A", title: "Decisions Q&A" },
+      { source: "docs/zen-ux-research.md", path: "docs/zen-ux-research/", label: "Zen UX research" },
     ],
   },
   {

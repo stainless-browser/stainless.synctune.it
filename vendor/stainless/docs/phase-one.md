@@ -32,7 +32,7 @@ sandbox inspection or the complete automatic-update release gate.
 | Surface | Phase 1 owner and implementation |
 | --- | --- |
 | Engine and normal browser UI | Chromium full `chrome` target, pinned in `chromium/manifest.json`; no renderer-only shell or alternate engine |
-| Downstream changes | Thirty-four reviewable patches for identity, search/metrics, macOS updater hooks, branding, Google-service removal, managed modes/local settings, explicit startup Safe Mode, a local native command palette, profile-local shortcut customization, previewed portable keymaps, a local read-only resource overview, local-only saved history, browser-local Profiles settings/services branding, browser-side Stainless internal-address aliases, experimental opt-in native Web Push, test-only local-service probes, a sandboxed local-runtime broker, owned root-bound model storage/catalog groundwork, consented anonymous model setup, I/O-owned model handle lifetimes, native page/selection translation/restore, document-bound local Web Speech, selected-tab captions, local PDF/image OCR, local image-description AX integration, per-document PDF OCR language/size feedback, resource timing/test groundwork, caption lifecycle fixtures, passive image-input privacy canaries, public speech lifecycle fixtures, on-device threat lists, opt-in Pwned Passwords breach checks and memory-only managed Guest policies |
+| Downstream changes | Thirty-nine reviewable patches for identity, search/metrics, macOS updater hooks, branding, Google-service removal, managed modes/local settings, explicit startup Safe Mode, a local native command palette, profile-local shortcut customization, previewed portable keymaps, a local resource overview with safe manual controls, local-only saved history, browser-local Profiles settings/services branding, browser-side Stainless internal-address aliases, experimental opt-in native Web Push, test-only local-service probes, a sandboxed local-runtime broker, owned root-bound model storage/catalog groundwork, consented anonymous model setup, I/O-owned model handle lifetimes, native page/selection translation/restore, document-bound local Web Speech, selected-tab captions, local PDF/image OCR, local image-description AX integration, per-document PDF OCR language/size feedback, resource timing/test groundwork, caption lifecycle fixtures, passive image-input privacy canaries, public speech lifecycle fixtures, on-device threat lists, opt-in Pwned Passwords breach checks, memory-only managed Guest policies, the Stainless version ahead of Chromium's on the About and version pages, Web Push lifecycle and PDF OCR offline/ownership coverage, and published model-pack setup |
 | Development/release | Rust `tools/xtask`, exposed by `tools/stainless`; public source/native CI, separate local browser/release evidence |
 | Update policy/install | Rust `components/updater`; shared feed validation in `components/release` |
 | Update status/credential entry and managed-profile chooser/recovery | Existing native AppKit helper in `components/updater/macos/`; narrow bundled commands reuse the production Rust launcher and verified cold backup/clone-restore |
@@ -170,13 +170,17 @@ final asset hashes, hardware/OS matrix and installed version pair:
   Chrome/Chromium paths/keychain identities using only synthetic data.
 - [ ] Confirm native sandboxing, site isolation and certificate validation in the installed app;
   inspect actual background traffic and verify no automatic browsing/crash telemetry.
-- [ ] Publish N and N+1, authorize the installed N updater with a user-scoped read-only token,
-  and exercise automatic discovery/download/hash verification, controlled restart, N+1 launch
-  and supported profile/session preservation without manually replacing the app.
+- [ ] Publish N and N+1 and exercise the installed N updater's automatic discovery/download/hash
+  verification, controlled restart, N+1 launch and supported profile/session preservation
+  without manually replacing the app. Preview.9 and later need no token.
 - [ ] Exercise offline/denied access, bad hash, wrong target/version/schema, interrupted
   download/exchange, denied app-folder permission and failed launch/recovery.
 - [ ] Verify removal and safe handling of retained apps, profiles, snapshots and credentials.
 - [ ] Attach the release/version/evidence/limitations to epic #1 before calling Phase 1 complete.
+
+The [2026-12-11 clean-VM run](update-verification.md#recorded-run-2026-12-11-preview9-to-preview11)
+recorded partial evidence for the install, update and recovery boxes. The published
+preview.9 to preview.11 update failed, so every box stays open.
 
 Unit fixtures cover only their actual protocol/filesystem behaviors. They do not satisfy
 clean-host or real installed-release gates. Loopback HTTPS fixtures exercise the production

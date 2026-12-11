@@ -10,20 +10,23 @@ that execution boundary is available.
 
 The preview.8 local-service integration is **experimental and not released**.
 Experimental source adds opt-in native Web Push and
-`stainless://settings/localServices`. Eight actual headless browser journeys
-pass against a controlled TLS/WebSocket peer, including repeat subscriptions,
-delivery/replay, native authorization, backpressure and Settings keyboard/error
-flows. A separate actual patched-Autopush/Postgres/TLS journey also passes
+`stainless://settings/localServices`. Push journeys pass against a controlled
+TLS/WebSocket peer, including repeat subscriptions, delivery/replay, native
+authorization, backpressure, Settings keyboard/error flows and the
+[profile, permission and persistence matrix](web-push-self-hosting.md#browser-lifecycle-coverage).
+A separate actual patched-Autopush/Postgres/TLS journey also passes
 independent VAPID/encrypted and payload-less delivery, retained-state server
-restart and unsubscribe. The broader persistence/clone/denial matrix and
-installed notification gates remain open.
+restart and unsubscribe. Installed notification presentation remains open.
 Positive delivery uses explicit synthetic-profile notification grants:
 Chromium refuses permission prompts headlessly, and that denial is tested
 without weakening it. Physical prompt acceptance/presentation is not verified.
+The fifteen reviewed model packs are published as the
+[`stainless-models-v1`](https://github.com/stainless-browser/stainless/releases/tag/stainless-models-v1)
+prerelease ([published model packs](#published-model-packs)).
 The existing Google translation, speech/model-delivery
 and GCM/FCM restrictions remain in effect. Standalone model/protocol probes are not evidence of their browser adapters
 or installed Push; the actual adapter results are recorded separately below.
-The work remains tracked in [#40](https://github.com/stainless-browser/stainless/issues/40)
+The work is tracked in [#40](https://github.com/stainless-browser/stainless/issues/40)
 and [#41](https://github.com/stainless-browser/stainless/issues/41).
 
 ## Native runtime integration
@@ -35,16 +38,20 @@ now connected, with eight actual headless native browser journeys passing on
 clean source `2ea91bf`.
 The Web Speech adapter has passed the frozen five-language public-API corpus
 through actual Whisper with synthetic audio and a simulated permission
-decision in both processing modes. Its remaining lifecycle matrix is pending.
+decision in both processing modes. Its lifecycle and non-speech matrix now
+passes too ([Local Web Speech integration](#local-web-speech-integration)).
 Selected-tab captions and optional English-to-Italian caption translation now
 pass through actual renderer audio, the bounded local worker and native bubble.
 Document cancellation, disablement and real idle/busy/resume journeys also pass.
 The image-description AX adapter now passes actual model-backed browser
-journeys too. Remaining public-speech, non-speech/privacy, broader PDF
-offline/ownership and model/Push matrices remain unfinished.
+journeys too. User-invoked
+[local page and search-result summaries](#local-page-and-search-result-summaries) reuse that
+pack's text model through the same broker and worker. The public-speech, non-speech, PDF offline/ownership, model-setup
+and Push matrices pass in an isolated VM. Physical VoiceOver/keyboard and
+microphone use, and installed-app evidence, remain separate.
 The source has a compiled fifteen-pack catalog, root-bound storage and explicit
-anonymous model setup in Local Services Settings. The model assets have not
-been published; a missing release asset reports an error, not a successful setup.
+anonymous model setup in Local Services Settings. The packs are published; a
+missing or altered asset still reports an error, not a successful setup.
 The bounded speech and composed image-description probes below now pass;
 their results do not replace the separate browser-adapter evidence.
 
@@ -104,7 +111,14 @@ case and subsequent full source runs passed without changing or removing it.
 Build output at `afa2918` retained nonfatal missing-`libLTO.dylib` linker warnings,
 since fixed (see [native build warnings](#native-build-warnings)), and Tesseract
 diagnostics for intentionally disabled TIFF/PNG helper codecs; they did not
-prevent real OCR. Broader offline and ownership/lifecycle cases remain open.
+prevent real OCR.
+
+Four more PDF cases cover offline use and document ownership. With the OS
+connection set offline and every HTTP(S)/WebSocket request failing, OCR still
+reads the scan and makes no network request. Navigation, disabling OCR and closing
+the PDF's tab each cancel that document's queued job without late text. A fresh
+document is then read promptly, so no stale job holds the broker. All four pass
+three times in a row without retries.
 This is not a packaged, published or installed feature.
 
 ### Native image text extraction
@@ -221,6 +235,76 @@ non-thinking mode for concise final descriptions; the trusted prompt, weights,
 frozen scene oracles, 2048-token context and resource limits are unchanged.
 Incomplete or reasoning-only output is still rejected, not truncated into a
 successful label. Broader service/privacy/resource and release gates remain open.
+
+### Local page and search-result summaries
+
+**Summarize Page Locally...** (app menu and View menu) opens a native dialog for the active tab.
+It offers two explicit actions and never runs on its own:
+
+- **Summarize Page** reads up to 40 passages of text from the first rendered `main`, `article`
+  or `role=main` element, or the body. It skips navigation, asides, footers and search regions,
+  and checks every text node: text hidden by CSS `display`, `visibility` or `opacity` (including
+  a hidden `main`) is left out, while `display: contents` wrappers, inline tags and `<br>` keep
+  their text and word spacing.
+- **Summarize Search Results** is enabled only when the page is a results page of a configured
+  search engine (any engine in Settings, including a self-hosted SearXNG). It reads up to ten
+  result titles, addresses and snippets, removes duplicates, decodes common result redirects
+  (`uddg`, `url`, `q`, Bing's `u`) and skips the engine's own links. No result page is fetched.
+  If no results are recognized, it says so instead of falling back to a page summary.
+
+Collection runs in Stainless's isolated JavaScript world and does not change the page. The
+browser keeps the first sources that fit a 9,000-byte evidence budget (at most 16, each under
+4 KiB) and sends them through the existing [broker](#sandboxed-worker-evidence) to the sandboxed
+worker. Its 60-second deadline, 2 GiB RSS limit and single-job queue are unchanged.
+
+The worker runs the text half of the published image-description pack
+(Qwen3.5-0.8B Q8, `model.gguf`, unchanged bytes) through a fixed summary C ABI in the same
+vision library: greedy decoding with a mild repetition penalty, 4,096-token context, at most 384
+output tokens, two CPU threads and non-thinking mode. The instructions are fixed in the runtime.
+The page title or query and the sources are tokenized without special-token parsing, so page
+text can't add chat-control tokens. Sources that don't fit the context are dropped from the end
+and reported. Incomplete, reasoning-only or oversized output is rejected.
+
+The dialog labels the result as machine-generated and potentially inaccurate and states what
+was summarized: N of M passages, or the titles and snippets of N of M results with no result
+pages opened. Each point lists the numbered sources it cites. Citations to sources the model
+didn't receive are dropped, and a point with none is marked "no valid source cited". Search
+sources are links that open in a background tab only when clicked. Generated text is plain
+text; it can't click, navigate or call tools. Navigating cancels a running summary and clears
+the result.
+
+Summaries need a separate **Local page and search-result summaries** consent in Local Services
+Settings and the installed image-description pack. Either feature's consent can install that
+pack. Summaries are unavailable in Incognito, Guest, Safe Mode and other excluded profiles, and
+nothing is downloaded or sent automatically. They are English-only, and a 0.8B model can still
+omit or misstate facts: check the cited sources. Text hidden by other means, such as tiny fonts,
+matching colors, clipping or off-screen positioning, can still reach the model. This implements the user-invoked,
+local, cited summary slice of [#23](https://github.com/stainless-browser/stainless/issues/23) and
+the summary requirement (R5) of the search aggregator in
+[#61](https://github.com/stainless-browser/stainless/issues/61). The aggregator itself, result
+cleaning and fetched-page evidence are not implemented.
+
+Before choosing these limits, a CPU-only probe of the fixed summary ABI on the build host
+(synthetic five-passage and four-result inputs) took about 2.5 seconds each. A near-maximum
+2,633-token input took 17.3 seconds with a 1.0 GB peak RSS. Without the format example in the
+fixed instructions, the model rarely cited sources; with it, every point cited the correct
+source and an injected instruction in a passage was ignored.
+
+`stainless_command_palette_tests` covers the feature in an isolated VM:
+
+- `StainlessSummaryTextTest.*` checks reasoning removal and citation validation.
+- `StainlessSummaryBrowserTest.*` checks default-off consent, missing-model failure without a
+  download, evidence without navigation, aside, footer or transparent and invisible text, a
+  hidden first `main`, a page wrapped in a form, `display: contents` and `<br>` spacing, bounded
+  long pages, search-result recognition,
+  deduplication and redirect decoding, refusal on unconfigured pages and Incognito denial. Every
+  test blocks and counts external requests; the count is zero.
+- Four `MANUAL_` cases run the actual model with the published pack bytes through
+  `--stainless-model-pack-fixture`: a cited page summary, a cited search summary whose source
+  link opens only on click, an injected instruction with a fictional canary that leaves the
+  page, tabs, Local Services status and preferences unchanged, and navigation that cancels a
+  running summary. In the VM, the page summary took 4.8 seconds for 355 input and 151 output
+  tokens.
 
 ### Bounded resource fixture
 
@@ -340,9 +424,23 @@ frozen four-of-five concept oracle: English 50.1-51.2 seconds, Italian
 27.0 seconds, French 50.6 seconds, German 26.9-27.2 seconds and Spanish
 26.4 seconds, including setup and draining. These measurements do not establish
 real-time caption latency. All eight focused adapter unit cases also passed.
-Remaining lifecycle cases stay open. The native launcher needs
-`--test-launcher-timeout=180000` for this manual multi-job journey; this does not
-change the production 60-second per-request deadline.
+
+The lifecycle and non-speech matrix now passes in an isolated VM, in both
+processing modes and without retries. With the English input, all 34 public-API
+cases pass, including:
+
+- Stop finishing already admitted speech.
+- Abort, hiding, microphone revocation and feature disable cancelling admitted
+  work without late results.
+- Navigation releasing the original document.
+- Install and permission ordering.
+- The five-minute session boundary.
+
+Each other language passes its positive case, and the silence, noise and tones
+inputs each end without results. Accepted speech followed by three seconds of
+zero PCM adds no transcript. The native launcher needs
+`--test-launcher-timeout=180000` or more for these manual multi-job journeys;
+this does not change the production 60-second per-request deadline.
 
 The new source adapter uses the existing microphone/site permission flow and
 the same sandboxed Whisper worker, with no network recognizer fallback for
@@ -350,8 +448,6 @@ either `processLocally` value. An original-document reference is captured at
 interface binding and carried through UI/IO authorization, avoiding origin-only
 or reused-frame identity checks. Feature consent precedes microphone permission;
 language/model verification and worker admission follow the normal prompt.
-This adapter compiles, but its new actual public-API journeys are not yet a
-passed runtime result.
 
 The supported primary language set matches the selected pack's 100 pinned
 Whisper codes, including three-letter codes and the BCP-47 Javanese alias.
@@ -602,7 +698,7 @@ their exact member inventories, checksums and compiled catalog input:
 The output must be a new absolute directory outside the checkout. This prepares
 model data only; it neither packages a browser installer nor uploads a release.
 ZIP order, timestamps, permissions and storage method are normalized. The
-prepared catalog contains 2,291,944,032 archive bytes and 2,291,931,092 unpacked
+prepared catalog contains 2,292,016,989 archive bytes and 2,292,004,049 unpacked
 bytes, including model/runtime/original/publisher notices. Catalog hashes and
 member sizes are source-controlled; prepared weights/archives remain disposable
 after their final authorized consumers.
@@ -631,11 +727,39 @@ denial before consent, OTR provider denial, explicit missing-asset and foreign
 redirect failures, and the actual compiled OCR ZIP through a controlled
 canonical-GitHub response followed by offline verified acquisition.
 The intercepted request omits credentials/auth/cookies/referrer and disables
-the HTTP cache. This is native source/controlled-transport evidence, not proof
-that public model assets exist, physical screen-reader verification or an
-installed feature. Allowed-CDN redirect, broader cancellation/restart/clone,
-mode and backup/restore/browser-adapter gates remain separate. Data setup
-does not make the unfinished browser actions available.
+the HTTP cache. That run used a controlled transport, not the public assets
+below, and was not a physical screen-reader check or an installed feature.
+Broader cancellation/restart/clone and backup/restore gates remain separate.
+
+### Published model packs
+
+The [`stainless-models-v1`](https://github.com/stainless-browser/stainless/releases/tag/stainless-models-v1)
+prerelease holds the fifteen ZIPs, `SHA256SUMS` and `model_catalog.json`. Its tag
+points at the commit whose builder, inputs and compiled catalog produced them.
+The updater ignores it because the tag does not start with `stainless-preview-v`,
+and it is never marked as the latest release.
+The llama.cpp b12604 and Leptonica pin updates changed only each pack's
+`RUNTIME_NOTICES.txt` and provenance records. Every model weight is
+byte-identical to the earlier reviewed build.
+
+Anonymous downloads of all fifteen assets matched `SHA256SUMS`, and the
+published catalog is byte-identical to the compiled one. The release URL
+redirects to `release-assets.githubusercontent.com`, one of the three reviewed
+destinations. In an isolated VM:
+
+- `StainlessLocalModelsLiveBrowserTest.MANUAL_PublishedReleaseAssetInstallsThenWorksOffline`
+  installs the English OCR pack from the real release through the keyboard
+  Settings flow, following the real CDN redirect. It then acquires the pack
+  again while every network request fails. Its fixture resolves only the three
+  reviewed hosts through real DNS. It passed twice.
+- The model-backed native suites pass against the same pack bytes, supplied
+  through the test-only `--stainless-model-pack-fixture`. That covers 117 cases
+  across OCR, Web Speech, captions, translation, image descriptions and model
+  setup.
+
+Installed browsers verify the compiled hashes, so never replace a published asset.
+A rebuilt set needs a new tag, new asset names and a new compiled catalog. A
+failed download logs its network error, HTTP status and received byte count.
 
 ## Reproducible speech-model probe
 
@@ -831,7 +955,8 @@ Approval of the model set does not classify unfinished integration as available.
 
 ## OCR feasibility
 
-The separate OCR inputs pin official Tesseract 5.5.4, Leptonica 1.87.0 and
+The separate OCR inputs pin official Tesseract 5.5.5, Leptonica 1.87.0 plus its upstream
+fix commit `c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd` and
 immutable Apache-2.0 `tessdata_fast` models for English, Italian, French, German
 and Spanish. The five model files total 11,764,636 bytes. Their pinned publisher
 README requires Tesseract's LSTM engine; no legacy or orientation-detection
@@ -996,8 +1121,29 @@ prepared release assets or installed browser support. Those gates remain open.
 
 ## Image-description feasibility
 
-llama.cpp is pinned to the `b12603` build tag, a lightweight tag on
-`6792507b7f611a6fc68bfae3eeae85e88017fc60`. It replaced the approved 1.0.0 tag
+llama.cpp is pinned to the stable v1.1.0 release, whose annotated tag
+`bdda03620c7355b4779afa8f78cb86129e9bf408` peels to
+`171527522610996f5f0acf12334e185156ca8f44` (build b12774). On 2026-11-27 the exact-revision
+OSV check reported [CVE-2026-137567](https://nvd.nist.gov/vuln/detail/CVE-2026-137567), an
+out-of-bounds write through the RPC `copy_tensor` command, against b12604. The RPC backend
+is not compiled, but a commit match still blocks the build. Upstream commit
+`03813c56e47f6cd7a9b9bc2ad8edcebed88ce342` (b12658) fixes it and v1.1.0 contains it, so the
+pin returns to a stable tag. The four downstream patches apply unchanged and the vendored
+headers are byte-identical. The official advisory check also matched nine Tesseract
+advisories published on 2026-11-26 against 5.5.4, including heap overflows in layout
+analysis and an unbounded `.traineddata` allocation. The OCR input now pins
+`4292f6890aa86ef64eba32090358f40f69dd6d28`, the commit of the 5.5.5 release tag, which
+fixes all nine; the `tessdata_fast` models are unchanged.
+Before that, the `b12604` build tag (`46eb1742db6d2caec1bfa848c5702b1bdcc815e5`) replaced
+b12603 on 2026-11-25 after the exact-revision OSV check
+reported [CVE-2026-137057](https://nvd.nist.gov/vuln/detail/CVE-2026-137057), an integer
+underflow in the grammar parser, against b12603; b12604 is b12603 plus only that fix, and the
+downstream patches and vendored headers are unchanged. The same check reported
+[CVE-2026-137063](https://nvd.nist.gov/vuln/detail/CVE-2026-137063), a heap buffer overflow
+in `l_byteaInitFromStream()`, against Leptonica 1.87.0. No Leptonica release contains the
+fix yet, so the OCR input pins upstream commit `c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd`
+as a GitHub source archive; Tesseract builds against it unchanged.
+Earlier, b12603 replaced the approved 1.0.0 tag
 (`b1b770d90d94cad9e9ea5b993bdbc383a522fb28`, build b12359) on 2026-11-21 after
 the exact-revision OSV check reported
 [CVE-2026-133710](https://nvd.nist.gov/vuln/detail/CVE-2026-133710), a heap

@@ -15,7 +15,7 @@ test("the built site passes the link, resource and accessibility checks", async 
   await build();
   const { problems, pages } = await checkSite(output);
   assert.deepEqual(problems, []);
-  assert.equal(pages, 26);
+  assert.equal(pages, 33);
 });
 
 test("upstream links map to site pages or to GitHub at the pinned commit", () => {

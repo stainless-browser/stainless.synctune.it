@@ -39,8 +39,8 @@ focus or keyboard input. Neither `--headless=new`, a virtual-display assertion,
 background application behavior, a disposable HOME nor mock Keychain establishes
 desktop-input isolation. The same precaution applies to aggregate commands that
 launch AppKit GUI helpers: `./tools/stainless test`, `package`, and also `build`,
-which finishes by running the updater's offscreen Swift branding, token-template and
-managed-profile checks.
+which finishes by running the updater's offscreen Swift branding, token-template,
+launch-observation and managed-profile checks.
 
 Use a **dedicated macOS test VM or separate test host**, with its own logged-in
 GUI environment and no personal keyboard input forwarded into it. Close any VM
@@ -76,12 +76,12 @@ Treat unisolated fixture profiles and logs as potentially sensitive.
 | Requirement | Baseline |
 | --- | --- |
 | Build host | Apple Silicon Mac with an APFS source/cache volume |
-| Xcode | Full Xcode 26.6 or newer, license accepted |
-| macOS SDK | 26.5 or newer; record the actual SDK in every build manifest |
+| Xcode | Full Xcode 27.2 (build 27B52), license accepted, installed anywhere. `doctor`, `bootstrap`, `patch-check` and `test` accept 26.6 or newer; `compile` and `build` need exactly the version the [local-service inputs](local-services.md) pin, and `doctor` warns when the selected Xcode is another one |
+| macOS SDK | 27.2 for `compile` and `build`, 26.5 or newer otherwise; the actual SDK is recorded in every build manifest |
 | Metal compiler | Xcode's optional Metal Toolchain component, required by ANGLE's Metal shaders |
 | Memory | At least 16 GiB; 32 GiB or more recommended |
 | Disk | At least 100 GiB free before fetching; reserve 300 GiB or more for sources, outputs, packages and backups |
-| Initial tools | Git, curl, a working Apple developer-tool selection |
+| Initial tools | Git, curl, a working Apple developer-tool selection. Git LFS is not needed: the Chromium sync turns the host's LFS filter off for its own commands. No Python needs installing: after `bootstrap`, `test` runs its script fixtures with the pinned `depot_tools` interpreter. Before `bootstrap`, as on the hosted check, it uses `python3` from PATH and needs 3.11 or newer; the 3.9 that ships with Xcode is refused with that reason |
 | Coordinator | Rust 1.99.1; the entry point downloads a locally installed, SHA-256-pinned toolchain if needed |
 | Runtime target | arm64 macOS 13.0+, inherited from the pinned Chromium baseline; this is not yet a tested support matrix |
 
@@ -133,7 +133,14 @@ is upgraded automatically; user-edited checkout configurations are preserved and
 `bootstrap` verifies the host, fetches the pinned `depot_tools` and Chromium revisions,
 syncs Chromium's DEPS without running hooks, and applies the complete downstream patch stack.
 It initializes the pinned tool programs with `ensure_bootstrap` without updating their Git
-checkout, and verifies the Python shim needed by GN/Ninja. Credits generation uses that same
+checkout, and verifies the Python shim needed by GN/Ninja.
+Running `bootstrap` again is safe. Once the source is at the pinned revision with the complete
+patch stack, it does not sync again, because `gclient` refuses a checkout with local edits and
+the applied stack is one. It checks the installed Rust toolchain version (the archive's SHA-256 is checked when it is
+downloaded, not on later runs), the `depot_tools` revision and that it has no local edits,
+the Chromium revision, every Git dependency checkout against the revision `DEPS` pins, and the
+complete patch stack, and changes nothing. A dependency at another revision, a missing one or
+an edit outside the patch stack stops it with the path named. Credits generation uses that same
 pinned interpreter rather than assuming a `depot_tools/python3` executable exists.
 `build` runs Chromium's hooks, generates GN files and builds `chrome` and matching `chromedriver`,
 then compiles the Rust updater and native Swift menu. Eight jobs are the default to avoid
@@ -321,6 +328,65 @@ Output is under `dist/VERSION/`. Packaging refuses to overwrite a previous candi
 the prior usable app/package and profile snapshots; do not clean them as ordinary build output.
 After a verified release, [`scripts/release.sh`](../scripts/release.sh) removes older packages
 and other revision caches unless `--keep-artifacts` is given ([cleanup](releasing.md#cleanup)).
+
+## Clean-host source build evidence
+
+Checked on **2026-12-11** in a new Tart VM made from the public
+`ghcr.io/cirruslabs/macos-tahoe-xcode:27.2` image: Apple Silicon, macOS 26.6.2 (25G83),
+Xcode 27.2 (27B52) at `/Applications/Xcode_27.2.app`, SDK 27.2, 12 virtual CPUs, 48 GiB RAM,
+a 320 GB APFS disk. The VM had Git and curl, no Rust, no `depot_tools`, no Chromium source,
+no Stainless cache and only the Python 3.9 that ships with Xcode. Nothing was installed by
+hand. Every command below is the documented one, run over SSH from a fresh
+`git clone` of this repository; the VM's own console session ran the AppKit and browser checks.
+
+The first attempt at each stage found a defect that stopped a clean host. Each was fixed in
+the coordinator and the stage repeated:
+
+| Stage | What stopped a clean host | Fix |
+| --- | --- | --- |
+| `bootstrap` | The image's Git configuration enables the LFS filter, but `git-lfs` is not on the coordinator's PATH. The sync of `third_party/litert` failed with `git-lfs: command not found` | The sync turns the LFS filter off for its own commands. Chromium uses those files as pointers only |
+| `bootstrap`, second run | `gclient` refuses to sync a checkout with local edits, and the applied patch stack is one, so a repeat always failed | A repeat verifies the revision, every Git dependency and the patch stack instead of syncing |
+| `build` | The local-service build forced `/Applications/Xcode.app`, though `doctor` had accepted the Xcode installed elsewhere | It uses the developer directory the coordinator selected |
+| `test` | The script fixtures ran with `python3` from PATH, which is Xcode's 3.9; they need 3.11 | They run with the pinned `depot_tools` interpreter |
+
+Results with those fixes:
+
+| Command | Result | Time |
+| --- | --- | --- |
+| `doctor` | Pass. Includes the one-time download and SHA-256 check of Rust 1.99.1; the very first run, which also compiled the coordinator, took 87 s | 61 s |
+| `bootstrap --jobs 12`, empty cache | Pass. Pinned `depot_tools`, Chromium 159.0.8154.34 at `4deb883708d3d25100c5aac2148aafc95dae95ac`, 50 patches | 18 min |
+| `bootstrap --jobs 12`, twice more | Pass both times, no change: "151 Git dependency checkouts match the pinned DEPS", then the patch stack verified | 8 and 7 min |
+| `patch-check` | Pass | 3 min |
+| `build --jobs 12` | Pass: hooks, `chrome`, `chromedriver`, local-service libraries, updater, native menu and its offscreen checks | 85 min |
+| `test` | Pass: Rust workspace tests, three script fixtures, native chooser and recovery checks | 50 s |
+| `build --jobs 12`, again | Pass, nothing recompiled in Chromium | 5 min |
+| `package` | Pass, including the synthetic full-browser smoke against the staged app | 5 min |
+
+`package` wrote, without any hosted workflow, the candidate folder `dist/0.1.0-preview.11`:
+the DMG, the update ZIP, the `stainless-preview.json` feed, `SHA256SUMS`,
+`stainless-build.json`, `browser-smoke.json`, `release-status.json`, `Cargo.lock`, the
+Chromium, Rust and updater notices, the updater dependency sources and the install,
+limitation, isolation and removed-service notes.
+
+`stainless-build.json` records the product revision and that the tree was clean, the 50
+patches, Chromium's `DEPS` hash and all 241 resolved dependency revisions, the GN arguments
+hash, `Cargo.lock` hash, Xcode 27.2 (27B52), SDK 27.2, the Metal compiler, Swift 6.4.2,
+`rustc 1.99.1`, the pinned Python, macOS 26.6.2, the deployment target, the local-service
+input provenance and the hashes of the browser, updater and native menu executables.
+
+Limits of this evidence:
+
+- The stages ran at successive commits of one branch as each defect was fixed, not as one
+  uninterrupted pass: the empty-cache `bootstrap` at `c38ae6a`, the repeats at `bb8f230`,
+  the full `build` at `7987d31`, and `test`, the second `build` and `package` at `734d3e1`.
+  No later commit changed a step that had already passed.
+- One host image and one Xcode. A Mac with Xcode 26.6 passes `doctor` with a warning and
+  cannot `build`; see [Requirements](#requirements).
+- The candidate is unpublished and its `release-status.json` still marks clean-host
+  download and install, installed updates and failure recovery `not_recorded`. This is a
+  source-build check, not an installed-release gate; those are in
+  [update verification](update-verification.md).
+- The pinned Chromium was already superseded by Mac Stable 160.0.8195.19 on that date.
 
 ## Continuous integration
 
@@ -669,12 +735,14 @@ update is produced.
 ## Local resource overview
 
 Current source adds **View > Resource Overview...** and the same three-dot menu
-entry. It uses Chromium's real task providers for read-only process CPU and
-memory footprint, with owned-window/profile tab details, explicit shared totals
-and unavailable samples. Chromium Task Manager stays separately available;
-the fixed shortcut/keymap catalogue is not expanded.
+entry. It uses Chromium's real task providers for process CPU and memory footprint,
+with owned-window/profile tab details, explicit shared totals and unavailable samples.
+Its [manual controls](resource-overview.md#manual-controls) hibernate, wake or end
+only this window's tabs and renderers, refusing cases that could lose page state.
+Chromium Task Manager stays separately available; the fixed shortcut/keymap catalogue
+is not expanded.
 See [metrics, privacy, lifecycle, usage and actual browser evidence](resource-overview.md).
-The existing `stainless_command_palette_tests` target also runs the seven
+The existing `stainless_command_palette_tests` target also runs the
 resource journeys. This does not publish an installed feature or complete #29.
 
 ## Sources, caches and pins
@@ -682,11 +750,25 @@ resource journeys. This does not publish an installed feature or complete #29.
 [`chromium/manifest.json`](../chromium/manifest.json) pins Chromium, `depot_tools`, the Rust
 bootstrap archive/hash, product version/build and profile schema.
 [`chromium/args.gn`](../chromium/args.gn) defines a local, non-component arm64 release build.
-The [thirty-three patches](../chromium/patches/) separate identity, browsing defaults/telemetry,
+Because it is not an `is_official_build`, it also sets `dcheck_always_on = false` and
+`disable_fieldtrial_testing_config = true`. Chromium otherwise turns every DCHECK into a
+crash in non-official builds, and applies the bot-only
+`testing/variations/fieldtrial_testing_config.json` to every launch of an unbranded build.
+Together they crashed preview.9's New Tab page with "Aw, Snap! Error code: 6": a fatal DCHECK
+in its most-visited cache after the testing config's `LRUCacheMemoryConsumer` experiment
+shrank that cache. The testing config also forced over a thousand other experiments,
+including Google New Tab page and Lens studies. The smoke now requires that
+`chrome://version` reports no field-trial testing config.
+`compile` and `build` write it to the output directory with two generated lines,
+`stainless_product_version` and `stainless_product_build`, taken from the manifest. The About
+and `chrome://version` pages show that release first, then the Chromium version, for example
+`Version 0.1.0-preview.10 (build 10) powered by Chromium 159.0.8154.34 (arm64)`. A version
+change rebuilds only the files that read it; packaging checks the generated arguments.
+The [fifty patches](../chromium/patches/) separate identity, browsing defaults/telemetry,
 macOS updater integration, translated/native branding, Google-service removal and managed
 mode/local-settings integration, temporary managed startup Safe Mode, the native command palette
 profile-local shortcut customization, previewed portable keymaps and a
-[local read-only resource overview](resource-overview.md), followed by
+[local resource overview](resource-overview.md), followed by
 [local-only saved-history restrictions](history-privacy.md), then the
 browser-local Profiles roster and Stainless services-menu branding, then
 [browser-side Stainless internal-address aliases](internal-urls.md), followed by
@@ -702,10 +784,30 @@ OCR language choice and bounded-raster feedback, then browser-owned resource
 timing diagnostics and a separate test-only resource fixture, followed by
 selected-tab caption lifecycle/native-control fixtures, passive image-input
 privacy canaries and public speech lifecycle fixtures, then on-device
-[threat-list blocking and opt-in Pwned Passwords breach checks](threat-protection.md).
+[threat-list blocking and opt-in Pwned Passwords breach checks](threat-protection.md),
+a [memory-only managed Guest](profile-isolation.md#memory-only-guest), the Stainless
+version on the About and version pages, the resource overview's
+[manual controls](resource-overview.md#manual-controls), Web Push
+[lifecycle coverage](web-push-self-hosting.md#browser-lifecycle-coverage), PDF OCR
+offline/ownership coverage and the [published model pack](local-services.md#published-model-packs)
+setup check, then [automatic Safe Mode](profile-isolation.md#automatic-safe-mode-after-repeated-failed-startups)
+after repeated failed startups, optional [first-run setup](first-run-setup.md) without the
+missing-Google-API-keys warning, the
+Stainless user agent with expiring per-site [compatibility overrides](site-compatibility.md),
+shortcut-test key releases, which Chromium's default key-repeat synthesis needs once the
+field-trial testing config no longer disables it, then Safe Mode's
+[previous-session review](session-restore.md#review-the-previous-session-in-safe-mode),
+opt-in [lazy tab restoration](session-restore.md), resource-overview
+[pause and the background tab memory limit](resource-overview.md#pause-and-resume),
+[settings transfer](settings-transfer.md),
+[per-root Safe Storage keys](profile-isolation.md#per-root-safe-storage-keys), the
+managed mode policy-matrix browser tests and user-invoked
+[local page and search-result summaries](local-services.md#local-page-and-search-result-summaries).
 The first fourteen patch files are unchanged by the service slice.
 The Safe Mode shared startup selector is
-declared in the existing GN constants target; GN arguments, tool pins and profile schema are unchanged.
+declared in the existing GN constants target. The generated product-version arguments and
+the two release arguments above are the only GN additions; tool pins and profile schema are
+unchanged.
 The source build also prepares the fixed CPU-only translation/OCR/speech/vision C ABI
 libraries, verifies their native input/configuration/advisory/notice evidence,
 and embeds/signs them in the built framework before browser checks. This adds
@@ -925,6 +1027,73 @@ Fresh official Mac Stable/source provenance was rechecked after compilation at
 This is source/browser evidence, not a new preview: no package, release, installation or merge
 is authorized or performed here. Physical keyboard/screen-reader, installed native workflows,
 clean-Mac, authorized N-to-N+1, licensing/disclosure and broader Phase 1/#4/#6/#7/#8 gates remain open.
+
+### Phase 2 slices source evidence
+
+Patches 0044 to 0049 ([session restore](session-restore.md), [settings transfer](settings-transfer.md),
+[pause and the memory limit](resource-overview.md#pause-and-resume),
+[per-root Safe Storage keys](profile-isolation.md#per-root-safe-storage-keys) and the mode-matrix
+tests) were built with `./tools/stainless compile --native-tests --jobs 14` from an APFS clone of
+the build cache on a Mac17,6, macOS 27.2.1, Xcode 27.2 (27B52) and Rust 1.99.1, then checked on
+**2026-11-28**:
+
+- `patch-check` verifies the complete 49-patch stack. `stainless_privacy_unittests` passes 10/10
+  on the build host, including `StainlessSafeStorageKeyTest.*`; it opens no window.
+- In an isolated Tart macOS 26.6 VM with its own console session and no viewer or forwarded
+  input, `stainless_command_palette_tests --gtest_filter='Stainless*:-*.MANUAL_*'` passes all
+  **148** tests, 28 of them new. The suite found a crash before this result: an unlisted History
+  menu item hit `NOTREACHED` in `HistoryMenuBridge` when Safe Mode updated the menu. Review then
+  found that limiter decisions kept tab titles; they now keep tab handles and each view names only
+  its own window's open tabs. The final binary below passed the full suite again.
+- The built-app smoke passes in the same VM: zero Google-service requests, five sandboxed
+  renderers, managed Incognito, Guest and Safe Mode, rejected self-signed TLS and trusted HTTPS.
+- `security-status` still matched official Mac Stable **159.0.8154.34** /
+  `4deb883708d3d25100c5aac2148aafc95dae95ac` at 2026-11-28T02:50Z.
+
+| Built executable | SHA-256 |
+| --- | --- |
+| Browser launcher | `3d636842f35c398a6660cec83af596287f9d61d8be4817d5c69e0c22fe6b6abb` |
+| Stainless Framework | `a78012f68dfda570ca5ee10d3eea9091846720394140b14516f7cf4885940633` |
+| Matching ChromeDriver | `e83e2cf14f2d364867406a8a01d456323155864fe045817f5e22df9226d921f7` |
+
+This is source and browser evidence, not a package, release, installed update or clean-host
+check.
+
+### Local summaries source evidence
+
+Patch 0050 and the summary runtime entry point
+([local summaries](local-services.md#local-page-and-search-result-summaries)) were built the same
+way and checked on **2026-11-28**:
+
+- `patch-check` verifies the complete 50-patch stack. `compile --native-tests` rebuilt the four
+  native runtimes; `libstainless_vision.dylib` exports exactly the four vision and four summary
+  symbols in `vision.exports`.
+- In a freshly cloned isolated Tart macOS 26.6 VM, again with its own console session and no
+  viewer or forwarded input, `--gtest_filter='Stainless*:-*.MANUAL_*'` passes all **158** tests,
+  ten of them new. Review found that the first collector still sent transparent text and a
+  hidden first `main` to the model, and that the fix briefly joined words split by inline tags,
+  `<br>` or `display: contents` wrappers. The collector now checks every text node and keeps
+  that spacing, with fixtures for each case.
+- With `--run-manual` and the published `stainless-model-qwen35-08b-q8_0-v1.zip` (SHA-256
+  `d41d4757f3f12fb17af82e9519bbac47b8c35989b0713e46ca05485da105740c`) as
+  `--stainless-model-pack-fixture`, the four `StainlessSummaryBrowserTest.MANUAL_*` cases pass.
+  The 14 `StainlessImageDescriptionsBrowserTest.MANUAL_*` cases that need only that pack also
+  pass against the rebuilt vision library; the pacing case needs `--test-launcher-timeout`, as
+  [documented](local-services.md#local-web-speech-integration). The case that needs the Italian
+  translation pack was not run.
+- The built-app smoke passes in the same VM, with the same results as above.
+- `security-status` still matched official Mac Stable **159.0.8154.34** /
+  `4deb883708d3d25100c5aac2148aafc95dae95ac` at 2026-11-28T10:38Z.
+
+| Built executable | SHA-256 |
+| --- | --- |
+| Browser launcher | `5706a04c773ee0c2ff2c26187633c0edf547c60ca1c5a0844a93f71d9cd8ac8e` |
+| Stainless Framework | `18f9e3315033ed75f0ef4ecc0a48ad51d6e5ba84ecbbbc94240527f5d3aa94e7` |
+| `libstainless_vision.dylib` | `1f7d893788294c8934f9e766e8bdfb83523ac0f096f1e957e4dd8d9dabb1dfca` |
+| Matching ChromeDriver | `e83e2cf14f2d364867406a8a01d456323155864fe045817f5e22df9226d921f7` |
+
+This is source and browser evidence, not a package, release, installed feature or clean-host
+check.
 
 ## Publication
 

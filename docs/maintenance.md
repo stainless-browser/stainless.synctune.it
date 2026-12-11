@@ -4,7 +4,8 @@
 
 - `src/home.html` is the landing page body. Its facts come from the Stainless README, status
   and docs at the pinned commit. Keep it truthful: no invented release dates, benchmarks,
-  testimonials or screenshots, and no version numbers that go stale; link to
+  testimonials or screenshots. Performance claims must match the vendored
+  `docs/benchmarks.md` at the pinned commit, including its caveats, and no version numbers that go stale; link to
   [Releases](https://github.com/stainless-browser/stainless/releases) and the status page instead.
 - `src/404.html` is the not-found body. It must use root-absolute links.
 - The header, footer and docs chrome live in `layout()` and `documentPage()` in
