@@ -58,6 +58,7 @@ export const sections = [
     pages: [
       { source: "docs/roadmap.md", path: "docs/roadmap/", label: "Roadmap" },
       { source: "docs/decisions-q-and-a.md", path: "docs/decisions-q-and-a/", label: "Decisions Q&A", title: "Decisions Q&A" },
+      { source: "docs/zen-ux-research.md", path: "docs/zen-ux-research/", label: "Zen UX research" },
     ],
   },
   {
