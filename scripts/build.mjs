@@ -40,9 +40,8 @@ const navigation = [
   { label: "Contribute", path: "docs/contributing/" },
 ];
 
-export function layout({ path, title, description, body, base = relativeUrl(path, ""), record, index = true }) {
+export function layout({ path, title, description, body, base = relativeUrl(path, ""), index = true }) {
   const canonical = `${site.origin}/${path}`;
-  const short = record.commit.slice(0, 7);
   const href = (target) => (base === "/" ? `/${target}` : relativeUrl(path, target));
   const items = navigation.map((item) => {
     const current = path === item.path ? ' aria-current="page"' : item.current?.(path) ? ' aria-current="true"' : "";
@@ -91,7 +90,7 @@ ${body}
 <footer class="site-footer">
 <div class="container footer-inner">
 <p>Stainless is free software under the <a href="${href("docs/license/")}">Apache License 2.0</a>, by <a href="https://open.synctune.it/">Synctune Open</a>.</p>
-<p>Docs mirror <a href="${upstream.url}/tree/${record.commit}"><code>${upstream.repository}@${short}</code></a> (${record.committedAt.slice(0, 10)}). This site sets no cookies and loads no scripts, analytics or third-party resources.</p>
+<p>No cookies or analytics.</p>
 <nav aria-label="Project">
 <ul>
 <li><a href="${href("docs/security/")}">Security</a></li>
@@ -163,7 +162,7 @@ function documentPage(page, markdown, record) {
   const contents = outline.length >= 3
     ? `<details class="toc">\n<summary>On this page</summary>\n<ul>\n${outline.map((heading) => `<li><a href="#${heading.id}">${escapeHtml(heading.text)}</a></li>`).join("\n")}\n</ul>\n</details>`
     : "";
-  const source = `<p class="doc-source">Source: <a href="${githubUrl("blob", record.commit, page.source)}"><code>${escapeHtml(page.source)}</code> at <code>${record.commit.slice(0, 7)}</code></a>. <a href="${upstream.url}/blob/main/${page.source}">Latest version on GitHub</a>.</p>`;
+  const source = `<p class="doc-source"><a href="${upstream.url}/blob/main/${page.source}">View source on GitHub</a>.</p>`;
   const breadcrumb = page.path === "docs/"
     ? ""
     : `<nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="${relativeUrl(page.path, "docs/")}">Docs</a></li><li>${escapeHtml(page.section)}</li></ol></nav>\n`;
@@ -186,14 +185,14 @@ export async function build() {
   await mkdir(output, { recursive: true });
 
   const home = await readFile(join(root, "src/home.html"), "utf8");
-  await write("index.html", layout({ path: "", title: site.name, description: site.description, body: home, record }));
+  await write("index.html", layout({ path: "", title: site.name, description: site.description, body: home }));
   const missing = await readFile(join(root, "src/404.html"), "utf8");
-  await write("404.html", layout({ path: "404/", title: "Page not found", description: "This page doesn't exist.", body: missing, base: "/", record, index: false }));
+  await write("404.html", layout({ path: "404/", title: "Page not found", description: "This page doesn't exist.", body: missing, base: "/", index: false }));
 
   for (const page of pages) {
     const markdown = await readFile(join(root, "vendor/stainless", page.source), "utf8");
     const { title, body, description } = documentPage(page, markdown, record);
-    await write(join(page.path, "index.html"), layout({ path: page.path, title, description, body, record }));
+    await write(join(page.path, "index.html"), layout({ path: page.path, title, description, body }));
   }
 
   const urls = ["", ...pages.map((page) => page.path)].map((path) => `  <url><loc>${site.origin}/${path}</loc></url>`);
