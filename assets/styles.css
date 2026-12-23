@@ -784,3 +784,5 @@ td + td {
     background: none;
   }
 }
+
+.policy { padding-block: 3rem 4.5rem; }

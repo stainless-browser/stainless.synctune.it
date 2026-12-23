@@ -90,9 +90,9 @@ ${body}
 <footer class="site-footer">
 <div class="container footer-inner">
 <p>Stainless is free software under the <a href="${href("docs/license/")}">Apache License 2.0</a>, by <a href="https://open.synctune.it/">Synctune Open</a>.</p>
-<p>No cookies or analytics.</p>
 <nav aria-label="Project">
 <ul>
+<li><a href="${href("privacy/")}">Privacy and cookies</a></li>
 <li><a href="${href("docs/security/")}">Security</a></li>
 <li><a href="${href("docs/accessibility/")}">Accessibility</a></li>
 <li><a href="${href("docs/code-of-conduct/")}">Code of Conduct</a></li>
@@ -186,6 +186,8 @@ export async function build() {
 
   const home = await readFile(join(root, "src/home.html"), "utf8");
   await write("index.html", layout({ path: "", title: site.name, description: site.description, body: home }));
+  const privacy = await readFile(join(root, "src/privacy.html"), "utf8");
+  await write("privacy/index.html", layout({ path: "privacy/", title: "Privacy and cookies", description: "What Stainless stores and who can see it: no cookies, no analytics and no personal data collected.", body: privacy }));
   const missing = await readFile(join(root, "src/404.html"), "utf8");
   await write("404.html", layout({ path: "404/", title: "Page not found", description: "This page doesn't exist.", body: missing, base: "/", index: false }));
 
@@ -195,7 +197,7 @@ export async function build() {
     await write(join(page.path, "index.html"), layout({ path: page.path, title, description, body }));
   }
 
-  const urls = ["", ...pages.map((page) => page.path)].map((path) => `  <url><loc>${site.origin}/${path}</loc></url>`);
+  const urls = ["", "privacy/", ...pages.map((page) => page.path)].map((path) => `  <url><loc>${site.origin}/${path}</loc></url>`);
   await write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`);
   await cp(join(root, "assets"), join(output, "assets"), { recursive: true, filter: (file) => !file.endsWith("provenance.json") });
   for (const file of publicFiles) await cp(join(root, file), join(output, file));
