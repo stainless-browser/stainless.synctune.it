@@ -3,6 +3,7 @@ name: Check external links
 on:
   pull_request:
     branches: [main]
+    paths-ignore: ['**/*.md']
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
