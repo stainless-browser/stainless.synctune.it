@@ -3,8 +3,14 @@ name: Deploy static site
 on:
   push:
     branches: [main]
+    # The site publishes the vendored docs; other Markdown changes nothing on it.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'vendor/**'
   pull_request:
     branches: [main]
+    paths-ignore: ['**/*.md']
   workflow_dispatch:
 
 permissions:
