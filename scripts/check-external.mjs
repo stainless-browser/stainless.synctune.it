@@ -5,6 +5,8 @@ import { checkSite } from "./check.mjs";
 
 const directory = fileURLToPath(new URL("../dist/", import.meta.url));
 const timeout = 20_000;
+// Sites that answer browsers but refuse CI servers with a 403. Any other error still fails.
+const refusesServers = new Set(["easylist.to"]);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function status(url) {
@@ -30,6 +32,7 @@ try {
   const { externals } = await checkSite(directory);
   const urls = [...externals.keys()].sort();
   const failures = [];
+  const refused = [];
   for (let index = 0; index < urls.length; index += 4) {
     await Promise.all(urls.slice(index, index + 4).map(async (url) => {
       let result;
@@ -39,14 +42,19 @@ try {
         result = error.cause?.code ?? error.name;
       }
       if (typeof result === "number" && result >= 200 && result < 400) return;
+      if (result === 403 && refusesServers.has(new URL(url).hostname)) {
+        refused.push(url);
+        return;
+      }
       failures.push(`${url} returned ${result} (linked from ${externals.get(url).slice(0, 3).join(", ")})`);
     }));
   }
+  if (refused.length) console.warn(`Not verified, the site refuses this server: ${refused.sort().join(", ")}`);
   if (failures.length) {
     console.error(`External link check failed for ${failures.length} of ${urls.length} URLs:\n${failures.sort().join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log(`All ${urls.length} external URLs responded.`);
+    console.log(`All ${urls.length - refused.length} verified external URLs work.`);
   }
 } catch (error) {
   console.error("External link check failed:", error.code === "ENOENT" ? "dist/ is missing. Run node scripts/build.mjs first." : error.message);
