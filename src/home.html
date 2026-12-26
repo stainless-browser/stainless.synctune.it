@@ -4,7 +4,7 @@
 <p class="eyebrow">Free and open source, for Apple Silicon Macs</p>
 <h1 id="hero-title">Stainless</h1>
 <p class="lead">Chrome's engine, without Google.</p>
-<p>The Chromium you already know, minus Google sign-in, sync, telemetry and the ad business behind it. No account needed. And in our benchmark it used up to 22% less memory.</p>
+<p>The Chromium you already know, minus Google sign-in, sync and telemetry, with ads and trackers blocked from the first page. No account needed. And in our benchmark it used up to 22% less memory.</p>
 <div class="actions">
 <a class="button button-primary" href="https://github.com/stainless-browser/stainless/releases">Download for Mac</a>
 <a class="button button-secondary" href="#install">How to install</a>
@@ -33,22 +33,56 @@
 </li>
 <li class="card">
 <h3>Nothing hidden</h3>
-<p>Every patch on top of Chromium is public. Each release ships with checksums and its build manifest.</p>
+<p>Every patch on top of Chromium is public. Each release ships with checksums and its build manifest, and <a href="docs/update-signing/">updates are signed</a>.</p>
 </li>
 </ul>
 </div>
 </section>
 
 <section class="section section-alt" id="features" aria-labelledby="features-title">
+<div class="container">
+<h2 id="features-title">What you get</h2>
+<p class="section-lead">This follows the current source, so the newest features may not be in a download yet. Each guide says which preview has them.</p>
+<ul class="cards cards-wide">
+<li class="card">
+<h3>Ads and trackers blocked</h3>
+<p><a href="docs/ad-tracker-blocking/">Built in and on by default</a>, with no extension to install. Add your own rules, pause it for a site and see which rule blocked what.</p>
+</li>
+<li class="card">
+<h3>A vault for your secrets</h3>
+<p><a href="docs/vault/">Encrypted on your Mac</a> and opened with Touch ID or a passphrase. It keeps passwords, passkeys, one-time codes, cards, SSH keys and notes, and can give each website its own email address.</p>
+</li>
+<li class="card">
+<h3>You decide what connects</h3>
+<p><a href="docs/firewall/">Firewall rules</a>, <a href="docs/proxy-dns/">your own proxy</a> and encrypted DNS. One page lists <a href="docs/permission-list/">everything you allowed sites to do</a>.</p>
+</li>
+<li class="card">
+<h3>Warnings that explain</h3>
+<p><a href="docs/threat-protection/">Known phishing and malware sites</a> are blocked on your Mac. <a href="docs/risky-downloads/">Risky downloads</a> wait for your OK, and you hear about it when <a href="docs/connection-details/">a site's connection gets weaker</a>.</p>
+</li>
+<li class="card">
+<h3>Work kept apart</h3>
+<p><a href="docs/profile-isolation/">Separate profiles</a> and a memory-only Guest mode. Inside a profile, <a href="docs/spaces/">spaces</a> are named windows you can switch between and reopen.</p>
+</li>
+<li class="card">
+<h3>A record only you can read</h3>
+<p>An <a href="docs/audit-log/">encrypted log on your Mac</a> of updates, profile changes and privacy settings. It never records your browsing.</p>
+</li>
+</ul>
+</div>
+</section>
+
+<section class="section" id="more" aria-labelledby="more-title">
 <div class="container split">
 <div>
-<h2 id="features-title">What you get</h2>
+<h2 id="more-title">Also in there</h2>
 <ul class="checklist">
 <li>A command palette on <kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> and <a href="docs/keymaps/">shortcuts you can remap and export</a>.</li>
-<li><a href="docs/profile-isolation/">Separate profiles</a>, a memory-only Guest mode, backups and a Safe Mode if startup goes wrong.</li>
-<li><a href="docs/threat-protection/">On-device blocking</a> of known phishing and malware sites.</li>
-<li>Optional automatic updates that roll back if a new version won't start.</li>
-<li>Experimental <a href="docs/local-services/">on-device translation, captions and OCR</a>.</li>
+<li>A <a href="docs/resource-overview/">resource overview</a> that shows what each tab uses, and puts long-hidden tabs to sleep.</li>
+<li>An optional <a href="docs/new-tab-dashboard/">dashboard on new tabs</a>, made only from data on your Mac.</li>
+<li>Optional automatic updates that roll back if a new version won't start, or <a href="docs/offline-updates/">updates from a file</a> for a Mac without internet.</li>
+<li>Backups, and a Safe Mode if startup goes wrong.</li>
+<li>Experimental <a href="docs/search-aggregator/">search across sources you choose</a>, and <a href="docs/local-services/">on-device translation, captions and OCR</a>.</li>
 </ul>
 </div>
 <div>
@@ -64,7 +98,7 @@
 </div>
 </section>
 
-<section class="section" id="install" aria-labelledby="install-title">
+<section class="section section-alt" id="install" aria-labelledby="install-title">
 <div class="container split">
 <div>
 <h2 id="install-title">Install</h2>
@@ -83,14 +117,14 @@
 </div>
 </section>
 
-<section class="section section-alt" id="roadmap" aria-labelledby="roadmap-title">
+<section class="section" id="roadmap" aria-labelledby="roadmap-title">
 <div class="container">
 <h2 id="roadmap-title">What's next</h2>
-<p class="section-lead">Separate identities, stronger privacy controls, local AI and agents you can audit. Linux and Windows after that. <a href="docs/roadmap/">See the roadmap</a>.</p>
+<p class="section-lead">Cleaner search, optional encrypted sync, extensions and developer workspaces, then local AI and agents you can audit. Linux and Windows after that. <a href="docs/roadmap/">See the roadmap</a>.</p>
 </div>
 </section>
 
-<section class="section" id="contribute" aria-labelledby="contribute-title">
+<section class="section section-alt" id="contribute" aria-labelledby="contribute-title">
 <div class="container">
 <h2 id="contribute-title">Help build it</h2>
 <p class="section-lead">One person maintains Stainless, and every pull request helps. Start with the <a href="docs/contributing/">contributing guide</a>. Found a security issue? <a href="docs/security/">Report it privately</a>.</p>

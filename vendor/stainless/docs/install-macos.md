@@ -1,13 +1,14 @@
 # Installing and updating Stainless on macOS
 
 **Unsigned preview candidates are available. Phase 1 verification remains in progress.**
-A clean macOS VM has downloaded, verified and installed preview.9, and its updater found and
-staged preview.11 by itself. **The automatic restart into the update fails in preview.9 to
-preview.11**; see the [known issue](#known-issue-automatic-updates-from-preview9-to-preview11).
-The [clean-user verification procedure](update-verification.md) holds the recorded run and
-the gates that remain open.
+A clean macOS VM has installed preview.12 from its DMG, and its updater found, staged and
+installed preview.13 by itself, kept the bookmark, tabs and saved Keychain access, and
+confirmed the new browser healthy. Preview.9 to preview.11 can't update automatically; see the
+[known issue](#known-issue-automatic-updates-from-preview9-to-preview11). The
+[clean-user verification procedure](update-verification.md) holds the recorded runs and the
+gates that remain open.
 
-The newest published preview is **0.1.0-preview.11** (Chromium 159.0.8154.34); see
+The newest published preview is **0.1.0-preview.17** (Chromium 160.0.8195.45); see
 [project status](status.md#published-previews) for what each preview adds.
 **Google Safe Browsing, phishing/download reputation and password-leak checks are removed.**
 Preview.9 and later replace phishing and malware checks with on-device
@@ -19,10 +20,10 @@ enabled.
 
 ## Local development candidate
 
-Preview.11 is published on [Releases](https://github.com/stainless-browser/stainless/releases);
-see [project status](status.md) for what it adds. The default branch is still versioned
-0.1.0-preview.11, so a local package from it is a development build, not an update to an
-installed copy. A newer preview needs a fresh version through the [release process](releasing.md).
+Preview.17 is published on [Releases](https://github.com/stainless-browser/stainless/releases);
+see [project status](status.md) for what it adds. The default branch is versioned
+0.1.0-preview.18, which is prepared for release. A local package from it is a development
+build, not a release; publishing follows the [release process](releasing.md).
 
 Local preview.5 to preview.7 candidates were built and checked locally but never published.
 Their retained local evidence follows.
@@ -102,6 +103,10 @@ Verify the selected `.dmg.zip` or `.dmg` against its own `SHA256SUMS` entry.
 The additional download archive is separate from the existing automatic-update
 `.zip`; the updater format and feed are unchanged.
 
+From preview.16, `stainless-docs.zip` holds that version's complete
+documentation as Markdown for reading offline. Links between pages work; links to source
+folders need the repository. Start with `stainless-docs/docs/README.md`.
+
 The deployment target is Apple Silicon macOS 13.0 or newer; the locally verified OS is macOS
 26.6. Do not treat the minimum deployment target as a tested support matrix. Actual tested OS
 versions are recorded on each release. Intel/universal packages are not provided.
@@ -174,9 +179,13 @@ Stronger modes, deletion and automatic migration are not offered.
 ## Automatic updates
 
 Ordinary browsing is account-free. Updaters built from current source read this public
-repository's releases anonymously, so no token or GitHub account is needed. An optional
-read-only token only raises GitHub's anonymous API rate limit (60 requests per hour per IP
-address) or reaches a private fork. **Published previews up to preview.8 still require a
+repository's releases anonymously, so no token or GitHub account is needed. Anonymous
+checks read the public release feed (`github.com/stainless-browser/stainless/releases.atom`)
+and `github.com` release downloads, not the REST API, so other anonymous API clients on the
+same network cannot exhaust the updater's quota. Preview.15 and earlier used the REST API
+anonymously and could fail with HTTP 403 when its 60 requests per hour per IP address ran
+out; with them, add a token or wait for the limit to reset. With a token, checks use the
+REST API, which a private fork needs. **Published previews up to preview.8 still require a
 token** until they update to a release built from current source.
 
 The repository moved from `mbianchidev/stainless` to `stainless-browser/stainless`.
@@ -187,7 +196,7 @@ so install preview.9 or later from Releases by hand.
 To add a token (required for preview.8 and earlier, optional afterwards):
 
 1. Open the **S icon** in the menu bar, headed **Stainless Updates** when opened.
-   Current source shows a one-color S, without adjacent text, that follows the light or dark
+   Preview.9 and later show a one-color S, without adjacent text, that follows the light or dark
    menu bar like other macOS menu-bar icons, including during checks, errors and recovery.
    Its tooltip and accessible name still identify
    **Stainless Updates** and expose status/error details. Missing or invalid bundled artwork
@@ -225,11 +234,14 @@ Previously verified staged updates remain available after relaunch even if the n
 is offline or denied. Installation failures remain visible in the menu without repeatedly
 retrying on a timer; use **Restart to Update** to retry after fixing the reported problem.
 
-The updater only accepts this repository's HTTPS API/release-asset sources, validates normal
+From preview.16 you can add [update mirrors](update-mirrors.md) that are tried when GitHub
+fails. Without them, the updater only accepts this repository's HTTPS API/release-asset sources. It validates normal
 certificates, limits redirects, matches version/channel/macOS/arm64/profile schema and verifies
 the complete ZIP's size and SHA-256. It rejects malformed, corrupt, stale/downgrade and
 incompatible-schema payloads without replacing the app. Download credentials are not forwarded
 to cross-origin release-asset redirects.
+
+In *current source*, a Mac without internet access can [update from a file](offline-updates.md).
 
 **Restart to Update** requests normal browser quit. Resolve any download/unsaved-work prompt
 yourself; the updater does not force-close active work. It will only replace files after every
@@ -246,8 +258,34 @@ elevate. Use `~/Applications` or arrange appropriate app-folder permissions.
 
 Every unsigned build has a new ad-hoc identity, so after an update or a manual install macOS
 can ask for your login Keychain password to let Stainless use **Stainless Safe Storage**.
-Check that the dialog names Stainless. If you deny it, bookmarks and tabs still load and
+Check that the dialog names Stainless. In *current source*, a profile that
+[moved to a new key](profile-isolation.md#moving-to-a-new-key) uses two items, so macOS can ask
+twice. If you deny it, bookmarks and tabs still load and
 Stainless asks you to relaunch so it can load encrypted profile data such as cookies.
+
+### Restart from the browser
+
+*From preview.15.* When a newer preview is staged, every browser window shows a bar with a
+**Restart to Update** button. It asks the updater to do the same as its menu item: Stainless
+quits normally, the update is installed and your tabs reopen. Incognito windows don't come
+back. If a download or unsaved page keeps Stainless open, the bar returns about two minutes
+later. Closing the bar hides it for that version until the next launch; the update still
+installs after a normal quit. The bar does not appear in managed profiles, which have no
+updater of their own.
+
+*From preview.17.* The app menu button (⋮) also shows **Update** in every window, and its menu starts
+with **Restart to update**. Both stay after you close the bar, until the update is installed.
+
+The browser passes the request as a file, `restart-request`, in
+`~/Library/Application Support/Stainless Updater`. The updater uses it once and ignores it
+after 90 seconds.
+
+### What's New
+
+*From preview.15.* The first normal launch after an update opens `stainless://whats-new` in a
+tab, once per version. Open it any time with **What's new** in the app menu or the Help menu.
+The notes are built into the browser, so the page loads nothing from the network. It does not
+open by itself on a first run, in Safe Mode, in Incognito or after a crash.
 
 ### Known issue: automatic updates from preview.9 to preview.11
 
@@ -268,9 +306,26 @@ The menu can keep showing the old rollback as "Update error" until a later updat
 checks still run. The retained `.Stainless.previous-TRANSACTION.app` and
 `.Stainless.failed-profile-TRANSACTION` are safe to delete once the new preview works.
 
-The fix is in current source: the helper now treats a start as failed only after a launched
-browser has exited. An installed helper performs its own update, so each installed copy needs
-one manual install of a preview that contains the fix.
+Preview.12 and later contain the fix: the helper treats a start as failed only after a
+launched browser has exited. An installed helper performs its own update, so install
+preview.12 or later by hand once; later updates are automatic.
+
+### Known issue: "Chromium singleton ownership is present"
+
+In preview.12 and preview.13 the updater can try to install in the moment between the browser
+quitting and Chromium removing its profile lock. The S menu then shows "Update error" with
+this message, nothing is replaced, and automatic installation pauses. Choose
+**Restart to Update** to retry; the update then installs normally. Preview.14 waits for the
+lock to clear, but the installed copy does the work, so this can still happen once while
+updating from preview.12 or preview.13.
+
+### Known issue: "Cannot read the Stainless app manifest"
+
+Up to preview.14, replacing the app by hand while an update awaits confirmation can leave the
+S menu on "Update error" with this message. The helper from before the replacement keeps
+running and does not check again. Choose **Quit Stainless Updates**, then quit and reopen
+Stainless; the installed preview starts its own helper. Preview.15 and later repeat a failed
+check, after 30 seconds at first and at most 10 minutes apart.
 
 ## Backups and recovery
 
@@ -363,11 +418,13 @@ Backups contain sensitive plaintext Chromium profile data and are not an encrypt
 
 HTTPS plus release-host/account authorization is the initial update trust boundary.
 SHA-256 detects corruption; it does not independently authenticate the publisher, defeat
-a compromised release host/account, or provide replay-resistant signed metadata. Local ad-hoc
+a compromised release host/account or [mirror](update-mirrors.md#trust), or provide replay-resistant signed metadata. Local ad-hoc
 signatures are executable-integrity checks, not publisher identity.
 
-No signing key, notarization credential, telemetry or privileged always-on service is needed.
-Authenticated metadata/transparency and stronger rollback protection are later work.
+Preview.16 adds [update signing](update-signing.md), which covers those gaps.
+Earlier previews do not have it. A public transparency log is later work. You
+need no signing key or notarization credential, and there is no telemetry or privileged always-on
+service.
 The packaged browser and archive integrity checks pass locally. The complete automatic
 N-to-N+1/recovery path remains unverified for published previews until the
 [release evidence](phase-one.md#release-evidence) is recorded.
