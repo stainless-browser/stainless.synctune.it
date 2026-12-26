@@ -7,8 +7,9 @@ The repository now has a Rust coordinator, focused pinned Chromium patches, a Ru
 native Swift update menu, local packaging/publication commands and synthetic tests.
 The full Chromium `chrome` target and matching ChromeDriver now compile on arm64 macOS 26.6
 with Xcode/SDK 27.2, pinned Rust 1.99.1 and Metal Toolchain 27B47. Isolated actual-browser
-checks pass for HTTP navigation/find/tabs, downloads, DevTools/PDF, history and cookie
-persistence, Incognito isolation, and rejection of an untrusted HTTPS certificate.
+checks pass for HTTP navigation/find/tabs, a second window, downloads, DevTools/PDF, history,
+cookie and bookmark persistence, Incognito isolation, the DuckDuckGo default, and rejection of
+an untrusted HTTPS certificate. See [browser baseline evidence](#browser-baseline-evidence).
 
 The first private preview candidate includes a downloadable DMG, update ZIP/feed, final hashes,
 build/source manifests and third-party notices. The DMG is installed and ejected locally before
@@ -121,9 +122,9 @@ No telemetry is not a no-network guarantee:
 | User navigations, DNS and provider search | Normal browsing; direct DuckDuckGo search is not locally sanitized yet |
 | Certificate/revocation validation | Normal inherited TLS checks remain required; removal does not waive certificate validation |
 | Safe Browsing, Google component/extension delivery, portal/time/suggestions/variation checks | Disabled/unavailable; current source also removes their settings controls, while retaining backend restrictions |
-| GitHub API and release-asset hosts | Startup/periodic update checks; anonymous in current source, after token authorization in preview.8 and earlier |
+| GitHub release feed, API and release-asset hosts | Startup/periodic update checks; anonymous in current source, after token authorization in preview.8 and earlier |
 | Threat-list hosts (current source) | HaGeZi mirrors and CERT Polska list downloads every 6 hours while threat protection is on; no visited URL is sent |
-| Have I Been Pwned (current source, opt-in) | 5-character SHA-1 prefixes after a sign-in, a saved-password edit or a Checkup run, only when breach checks are on |
+| Have I Been Pwned (current source, opt-in) | 5-character SHA-1 prefixes after a sign-in, a saved-password edit, a Checkup run or the vault's password check, only when breach checks are on |
 | Google sign-in/sync and other Google-backed browser services | Disabled/unavailable; user-directed Google-site visits and explicit custom providers are separate |
 | Widevine/proprietary codecs | Not supplied or promised by this unbranded/API-key-free build |
 
@@ -156,6 +157,26 @@ The [installation guide](install-macos.md) documents restart, recovery and trust
 The [clean-user update procedure](update-verification.md) defines safe provisioning,
 automatic N-to-N+1 observations and the evidence to record without credentials or personal data.
 
+## Browser baseline evidence
+
+Checked on **2026-12-11** against current source (Chromium 159.0.8154.34, 50 patches) built
+from source on a clean macOS 26.6.2 VM with Xcode 27.2, using only the documented commands.
+All data was synthetic. This covers the browser baseline only; the installed-release boxes
+under [Release evidence](#release-evidence) stay open.
+
+| Baseline requirement | Evidence | Not covered |
+| --- | --- | --- |
+| A clean Mac can fetch, compile and launch the full browser | `doctor`, `bootstrap`, `build` and `package` pass on the clean VM. The built `Stainless.app` then launched as an ordinary app, created its profile and quit | One host image and one Xcode. The clean-host fixes are a separate change to the build commands |
+| Browse HTTP and HTTPS, tabs and windows, download, inspect a page | `smoke` record: navigation and find, a second tab, a second window, a downloaded fixture with checked contents, DevTools protocol and PDF, and a trusted public HTTPS page | Driven through ChromeDriver, not by hand |
+| Search | A new profile's address-bar engine reads DuckDuckGo on the search settings page | No search is sent, so provider results are not checked |
+| Bookmarks and normal-session state survive a restart | History, a cookie and a bookmark survive browser restarts; the bookmark is also read from the profile's `Bookmarks` file | Reopening the previous windows and tabs has its own tests; see [session restore](session-restore.md) |
+| Incognito leaves no normal-profile history | The Incognito visit is absent from the normal profile's History database afterwards, and Incognito does not see the normal profile's cookie | Inherited Chromium behavior only; no stronger claim is made |
+| Chrome and Chromium data stay untouched | With synthetic `Google/Chrome` and `Chromium` folders planted in Application Support, a normal launch and quit left every name, size, timestamp and content hash unchanged. Stainless wrote only to its own `Application Support/Stainless`, `Caches/Stainless` and `dev.stainless.browser` preferences | Keychain items were not inspected: the launch used Chromium's mock Keychain |
+| No Google services or API keys needed | The build has no API keys; the smoke's network log shows 0 requests to Google service hosts, with ChromeDriver's background-network suppression turned off | The log covers the smoke's own sessions and a 30 second first-run idle period, not long idle time |
+| No `--no-sandbox`, no disabled TLS validation, no mandatory cloud call, no telemetry in the smoke | The smoke passes none of those switches, reports native-sandboxed renderers, a cross-origin out-of-process iframe and a rejected self-signed certificate. Its fixtures are on loopback | The one public request is the IANA `example.com` HTTPS check |
+| Limitations are visible in the preview notes | This page ships in every candidate as `PREVIEW-LIMITATIONS.md` | |
+| The output is a real relocatable `.app` | `package` staged the app into a DMG and an update ZIP and repeated the smoke against the staged copy | The candidate was not published, downloaded or installed |
+
 ## Release evidence
 
 Keep all boxes open until supported by actual evidence tied to the release's source revision,
@@ -170,7 +191,7 @@ final asset hashes, hardware/OS matrix and installed version pair:
   Chrome/Chromium paths/keychain identities using only synthetic data.
 - [ ] Confirm native sandboxing, site isolation and certificate validation in the installed app;
   inspect actual background traffic and verify no automatic browsing/crash telemetry.
-- [ ] Publish N and N+1 and exercise the installed N updater's automatic discovery/download/hash
+- [x] Publish N and N+1 and exercise the installed N updater's automatic discovery/download/hash
   verification, controlled restart, N+1 launch and supported profile/session preservation
   without manually replacing the app. Preview.9 and later need no token.
 - [ ] Exercise offline/denied access, bad hash, wrong target/version/schema, interrupted
@@ -179,8 +200,11 @@ final asset hashes, hardware/OS matrix and installed version pair:
 - [ ] Attach the release/version/evidence/limitations to epic #1 before calling Phase 1 complete.
 
 The [2026-12-11 clean-VM run](update-verification.md#recorded-run-2026-12-11-preview9-to-preview11)
-recorded partial evidence for the install, update and recovery boxes. The published
-preview.9 to preview.11 update failed, so every box stays open.
+recorded partial evidence for the install, update and recovery boxes, and the
+[2026-12-13 run](update-verification.md#recorded-run-2026-12-13-preview12-to-preview13)
+recorded a passing published preview.12 to preview.13 automatic update, which checks the
+N-to-N+1 box. The negative and recovery cases are only partly covered, so the other boxes stay
+open.
 
 Unit fixtures cover only their actual protocol/filesystem behaviors. They do not satisfy
 clean-host or real installed-release gates. Loopback HTTPS fixtures exercise the production

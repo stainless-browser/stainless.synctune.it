@@ -1,7 +1,8 @@
 # Stainless docs
 
-Start with the [project README](../README.md) for an overview and quickstart. Pages marked
-*current source* describe unreleased work that installed previews do not have yet.
+Start with the [project README](../README.md) for an overview and quickstart. Each release after
+preview.15 carries [its own offline copy](install-macos.md) as `stainless-docs.zip`. A page says
+from which preview a newer feature is available.
 
 ## For users
 
@@ -9,18 +10,32 @@ Start with the [project README](../README.md) for an overview and quickstart. Pa
 | --- | --- |
 | [Project status](status.md) | Published previews, unreleased source and open release gates |
 | [Install, update and remove](install-macos.md) | Download, checksum, unsigned-app guidance, automatic updates, backups, recovery and removal |
+| [Update mirrors](update-mirrors.md) | Optional HTTPS mirrors for updates when GitHub fails, their trust limits and how to run one |
+| [Audit log](audit-log.md) | What Stainless records on this Mac, how it is encrypted and searched for secrets, signed bundles, and what the checks prove |
+| [Update from a file](offline-updates.md) | Updating a Mac without internet access from downloaded, signed files |
+| [Update signing](update-signing.md) | What signed updates prove, key setup, signing, rotation and recovery |
 | [Feature availability](degoogling.md) | Removed Google services, replacement gaps and compatibility |
-| [Threat lists and breach checks](threat-protection.md) | On-device phishing/malware domain blocking and opt-in password breach checks (*current source*) |
-| [Profiles, modes and recovery](profile-isolation.md) | Managed Standard/Incognito profiles, memory-only Guest, per-root Safe Storage keys, manual and automatic startup Safe Mode, backups and update recovery (*current source*) |
-| [Session restore](session-restore.md) | Loading restored tabs only when selected, and reviewing the previous session in Safe Mode (*current source*) |
-| [First-run setup](first-run-setup.md) | Optional, account-free setup for search, privacy, default browser and import (*current source*) |
-| [Site compatibility](site-compatibility.md) | The Stainless user agent and expiring per-site Google Chrome identity overrides (*current source*) |
-| [Saved-history privacy](history-privacy.md) | How saved history stays local (*current source*) |
-| [Internal addresses](internal-urls.md) | `stainless://` pages and compatibility (*current source*) |
-| [Resource overview](resource-overview.md) | Tab and process resources with safe hibernate, wake, end-process, pause and resume controls and an opt-in background tab memory limit (*current source*) |
+| [Threat lists and breach checks](threat-protection.md) | On-device phishing/malware domain blocking and opt-in password breach checks |
+| [Risky downloads](risky-downloads.md) | Programs, installers and scripts wait until you keep them, and every file's checksum |
+| [Ad and tracker blocking](ad-tracker-blocking.md) | Built-in EasyList and EasyPrivacy rules, regional lists, your own rules, 30-day site exceptions, and which rule blocked a request |
+| [Allowed permissions](permission-list.md) | What you allowed sites to do, with dates, in one list with a Remove button |
+| [Proxy and DNS](proxy-dns.md) | Your own proxy for a profile, what does not use it, and encrypted DNS |
+| [Firewall](firewall.md) | Your own rules for what a profile may connect to, by name, address, port and site |
+| [Certificate and connection details](connection-details.md) | Who vouches for a site, how it is encrypted, what was not checked, and warnings when a connection gets weaker |
+| [Profiles, modes and recovery](profile-isolation.md) | Managed Standard/Incognito profiles, memory-only Guest, per-root Safe Storage keys, manual and automatic startup Safe Mode, backups and update recovery |
+| [Spaces](spaces.md) | Named windows of a profile that you can switch between and reopen |
+| [Session restore](session-restore.md) | Loading restored tabs only when selected, and reviewing the previous session in Safe Mode |
+| [New tab dashboard](new-tab-dashboard.md) | Optional local page with recently closed tabs, bookmarks, downloads and privacy settings |
+| [First-run setup](first-run-setup.md) | Optional, account-free setup for search, privacy, default browser and import |
+| [Site compatibility](site-compatibility.md) | The Stainless user agent and expiring per-site Google Chrome identity overrides |
+| [Saved-history privacy](history-privacy.md) | How saved history stays local |
+| [Internal addresses](internal-urls.md) | `stainless://` pages and compatibility |
+| [Stainless Search](search-aggregator.md) | Optional search page that merges results from sources you choose, sent straight from your Mac (*experimental*) |
+| [Resource overview](resource-overview.md) | Tab and process resources with safe hibernate, wake, end-process, pause and resume controls, automatic tab sleep and an opt-in background tab memory limit |
 | [Resource benchmark](benchmarks.md) | Memory, CPU and page-load comparison with Google Chrome on the same tabs, with the harness to reproduce it |
-| [Settings transfer](settings-transfer.md) | Exporting and importing an allowlist of settings with a preview (*current source*) |
-| [Portable keymaps](keymaps.md) | Keyboard shortcut export, import and format (*current source*) |
+| [Settings transfer](settings-transfer.md) | Exporting and importing an allowlist of settings with a preview |
+| [Portable keymaps](keymaps.md) | Keyboard shortcut export, import and format |
+| [File format schemas](schemas/README.md) | JSON Schemas, conformance cases and compatibility rules for keymaps, settings files and the update feed |
 | [Self-hosted Web Push](web-push-self-hosting.md) | Optional, user-controlled push server fixture (*experimental*) |
 | [Accessibility](../ACCESSIBILITY.md) | Guidelines, known limitations and how to report barriers |
 | [Security policy](../SECURITY.md) | Supported versions and private vulnerability reporting |
@@ -35,8 +50,10 @@ Start with the [project README](../README.md) for an overview and quickstart. Pa
 | [Compile cache](compile-cache.md) | Opt-in, loopback, cache-only Siso action cache for faster local compiles |
 | [Chromium update skill](../.github/skills/chromium-update/SKILL.md) | Runbook for Chromium pins, patch rebases and GN changes |
 | [Releasing](releasing.md) | Maintainer release process: `scripts/release.sh` and release CI |
+| [SBOMs](sbom.md) | The SPDX and CycloneDX files in each package: contents, checks and limits |
 | [Phase 1 contract](phase-one.md) | Baseline architecture, process and storage boundaries, release evidence |
-| [Architecture and threat model](architecture-threat-model.md) | Versioned map of processes, IPC, keys and data stores; threats with mitigations, tests and residual risks (*current source*) |
+| [Architecture and threat model](architecture-threat-model.md) | Versioned map of processes, IPC, keys and data stores; threats with mitigations, tests and residual risks |
+| [Vault design](vault-design.md) | Reviewed design, threat model and order of work of the [vault](vault.md) |
 | [Update verification](update-verification.md) | Clean-user procedure for installed automatic updates |
 | [Local services](local-services.md) | Local runtime integration, including page and search-result summaries, model status and build-only probes (*experimental*) |
 

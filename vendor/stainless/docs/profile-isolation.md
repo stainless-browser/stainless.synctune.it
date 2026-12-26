@@ -131,6 +131,28 @@ A remaining `SingletonLock` is treated as ambiguous ownership, even if a PID app
 Inspect it with every browser closed; the tool never deletes it or guesses which process to kill.
 Actual Chromium singleton cleanup is inherited from the pinned POSIX/macOS implementation.
 
+### Live-storage denial between roots
+
+The [built-app smoke](build-macos.md) runs two browsers at once, with roots laid out like the
+original root and a managed root. In both directions it asks macOS (`sandbox_check` with a path)
+whether each running child process of one browser may read, write or delete each file, or list or
+create files in each directory, of the other live root. Any allowed access or unsandboxed child
+fails the smoke. The result is `live_storage_denied_between_roots` in `browser-smoke.json`.
+
+A missing file or an exited process also looks denied, so neither is counted. The check also
+requires a renderer and a network service in each browser, `Local State`, preferences, history and
+cookies in each root, that every child may read its own executable, and that the network service
+may read its own root's cookies.
+
+It does not show that:
+
+- **the browser processes are separated.** They are not sandboxed, and each can read the other
+  root. The report records this as `browser_process_can_read_other_root`.
+- metadata is hidden. Chromium's policies let every child look up the size and dates of a path it
+  already knows.
+- a browser never hands a child an open file. macOS answers for paths, not for open handles.
+- processes that were not running, such as the local worker, are denied.
+
 ### Per-root Safe Storage keys
 
 *Current source* (`0048-per-root-safe-storage-keys.patch`). Chromium encrypts cookies, saved
@@ -144,8 +166,8 @@ root's item.
   `Stainless Safe Storage`, account `Stainless <key ID>`.
 - A new, empty root (no `Local State` and no `Default` profile) gets a random key ID. A root
   that already holds Chromium data, such as an existing preview root, records
-  `"key_id":"legacy"` and keeps the shared `Stainless Safe Storage` / `Stainless` item: its
-  data was encrypted with that item, and re-encrypting it is open work in #4.
+  `"key_id":"legacy"`, the shared `Stainless Safe Storage` / `Stainless` item its data was
+  encrypted with, and then [moves to its own key](#moving-to-a-new-key).
 - Fresh managed Incognito and Guest roots record nothing and use the shared item; they keep no
   saved passwords or persistent cookies.
 - Only the record chooses the key. A `--stainless-safe-storage-key` launch argument is
@@ -161,6 +183,31 @@ root's item.
 Each new root adds one Keychain item; deleting a root does not remove it. macOS still lets any
 process it trusts as Stainless read every item. This separates encrypted values between roots; it does not encrypt
 history, bookmarks, sessions or other files, and it is not a boundary against same-user code.
+
+#### Moving to a new key
+
+*Current source* (`0054-safe-storage-key-rotation.patch`). A root that still uses the shared
+item gets its own key at its next start, without a question. To give any persistent root a new
+key, quit Stainless and start that root once with `--stainless-rotate-safe-storage-key`. A root
+can do this up to eight times.
+
+- The record becomes `{"version":2,"key_id":"<first key>","rotated":["<key ID>",...]}`. It is
+  saved before anything is encrypted with the new key. If it cannot be saved, the root keeps
+  its current key and the error is logged.
+- The last key encrypts. Each stored value names its key, so values written with an older key
+  stay readable at every point, including after a crash.
+- When their databases open, saved passwords and notes, cookies, saved cards and other
+  encrypted form data are rewritten with the new key, each database in one transaction. Web Push
+  state is rewritten when it loads. A value that cannot be read is left unchanged, and the next
+  start tries again.
+- **Older keys stay in the Keychain and in use for reading.** Encrypted values in preference
+  files are only rewritten when they change, and older backups still need the old key. A root
+  that moved off the shared item therefore still depends on it. Retiring old keys is open work
+  in #4.
+- If macOS refuses the new key, nothing is encrypted with an older one instead. If it refuses
+  an older key, or that item is missing, passwords that cannot be read are kept, not deleted.
+- Browsers up to preview.14 refuse to start a root that moved, because they cannot read its new
+  values. The updater's rollback restores the root from before the update, with its old record.
 
 ## Managed browsing modes
 
@@ -181,11 +228,15 @@ launcher, not a settings mock or a replacement shell. Mode selection is immutabl
 `StainlessModePolicyMatrixBrowserTest` launches the browser with each available mode's
 production switches and checks every row against the browser: off-the-record windows and
 forced Incognito, recorded history, the extension denylist, password saving, profile creation,
-download restrictions, Save as PDF, File System Access writes, background mode and the absence
-of a managed proxy. A Rust test keeps every unavailable mode, and AI, agents and the vault in
-all modes, denied.
+download restrictions, Save as PDF, File System Access writes, background mode, encryption rules
+and the absence of a managed proxy. A Rust test keeps every unavailable mode, AI and agents in all modes, and the vault
+outside Standard, denied.
 
-AI, agents and the custom vault are unavailable in every mode. Standard inherits Chromium's
+Managed Incognito and Guest also use [stricter encryption rules](connection-details.md#stricter-rules-in-private-modes):
+a question before every unencrypted site, and no way past a certificate error. In Standard your
+settings decide.
+
+AI and agents are unavailable in every mode. Only Standard has the [vault](vault.md). Standard inherits Chromium's
 ordinary behavior; this does not implement #7's future tracker-blocking/partitioning guarantees.
 Chromium's own Guest stays unavailable in the browser's native picker and through `--guest`;
 the managed [memory-only Guest](#memory-only-guest) replaces it.
@@ -488,9 +539,9 @@ is still outstanding. This explicit Chromium 158 experiment does not resolve the
 | Key/data owner | Current boundary and deferred work |
 | --- | --- |
 | Each browser process | Owns one managed root and its renderer/utility state. Existing Chromium sandbox/site isolation/TLS stay enabled. Same-user browser processes are not denied each other's files by a new sandbox. |
-| Chromium Safe Storage | Each new persistent root uses its own `Stainless Safe Storage` / `Stainless <key ID>` item; older roots, managed Incognito and Guest use the shared `Stainless` account ([per-root keys](#per-root-safe-storage-keys)). This protects selected Chromium secrets, not every store. |
+| Chromium Safe Storage | Each new persistent root uses its own `Stainless Safe Storage` / `Stainless <key ID>` item; managed Incognito and Guest use the shared `Stainless` account. Older roots [move to their own item](#moving-to-a-new-key) and keep the shared one to read old values ([per-root keys](#per-root-safe-storage-keys)). This protects selected Chromium secrets, not every store. |
 | Updater | Trusted file-level access to the preview and registered roots while browsers are closed; not metadata-only authority. Its GitHub credential remains in `dev.stainless.browser.preview-updates` / `github-read-token`, separate from browsing secrets. The profile crate/tool has no credential-reading, network or Keychain dependency. |
-| Future vault worker | Not implemented. It must own per-profile key generation/unlock/rotation, minimize/zeroize key bytes and exclude them from dumps. Only session-bound, profile-scoped, purpose-limited, revocable handles may cross its authenticated IPC boundary; never raw keys. |
+| Vault worker | Exists for the [vault](vault.md), one process per open vault. It must own per-profile key generation/unlock/rotation, minimize/zeroize key bytes and exclude them from dumps. Only session-bound, profile-scoped, purpose-limited, revocable handles may cross its authenticated IPC boundary; never raw keys. |
 | Future shell/coordinator | Must run with metadata-only authority and no decrypted-store/vault API or shared extension/storage process state. Separate sandboxed workers and versioned Mojo are required before claiming that enforcement. The local tool is not that service. |
 
 No whole-profile-encryption algorithm, encrypted database format or recoverable key-export

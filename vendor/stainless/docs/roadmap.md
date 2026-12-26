@@ -32,6 +32,8 @@ The 2026-10-29 direction replaces the old all-or-nothing delivery waves:
   2026-11-12 user decision; its source is licensed under Apache-2.0 with a private
   vulnerability-disclosure policy. Remaining open-source readiness work stays in #27.
 - Developer ID app/DMG signing and Apple notarization are deferred. They do not block previews.
+  Decide on them again before a stable release: the [vault](vault-design.md#decisions-from-the-review) needs
+  them to resist malware running as the user.
   Any local/ad-hoc signatures required to execute Apple Silicon binaries are a build detail, not
   publisher authentication.
 - Update payloads and feed metadata may also be unsigned initially. Use validated HTTPS and
@@ -183,15 +185,18 @@ CI workflow, telemetry, source checkout, or developer tools are prerequisites fo
    mitigation, test and residual risk. It adds no isolation or encryption.
    [Per-root Safe Storage keys](profile-isolation.md#per-root-safe-storage-keys) give each new
    root its own Keychain item for the values Chromium encrypts, with a test that another root's
-   key cannot decrypt them. Live-storage read-denial tests, encryption at rest, re-encrypting
-   older roots, key rotation and the coordinator remain open in #4.
+   key cannot decrypt them. Older roots [move to their own key](profile-isolation.md#moving-to-a-new-key),
+   and any root can rotate its key. The smoke checks that sandboxed child processes are
+   [denied another live root](profile-isolation.md#live-storage-denial-between-roots); the
+   unsandboxed browser processes are not. Encryption at rest, retiring old keys and the
+   coordinator remain open in #4.
 2. Add profile/space primitives and the policy matrix in #7. Ship Standard, Incognito, and Guest
    first. Keep future Privacy Container, Developer, Agent Sandbox, and Tor modes unavailable
    until their capability owners implement and verify them.
    The current opt-in tool supplies the first Standard/fresh-root Incognito policies and
    foreground consumer. A [memory-only Guest](profile-isolation.md#memory-only-guest) source
    slice keeps a separate root on a hidden RAM disk, blocks downloads and ejects it on exit;
-   its installed-browser verification, spaces, immutable shell tabs and stronger boundaries
+   its installed-browser verification, immutable shell tabs and stronger boundaries
    remain open. The bounded #7/#8 source slice adds a native, account-free managed-profile
    chooser to the existing AppKit helper, reusing list/create/foreground Standard/Incognito paths
    through bundled runtime components. It does not import the preview, switch an active identity
@@ -247,16 +252,20 @@ CI workflow, telemetry, source checkout, or developer tools are prerequisites fo
    loads restored background tabs only when selected, and
    [settings transfer](settings-transfer.md) exports and imports an allowlist of settings with
    a per-setting preview, without addresses, secrets or keys.
+   An optional, local [new tab dashboard](new-tab-dashboard.md) shows closed tabs, bookmarks,
+   downloads and privacy settings.
    Chromium 159 already supplies optional vertical tabs, tab groups and split view.
    Arbitrary Chromium/platform commands, settings beyond that allowlist, macros, Vim navigation,
-   tree tabs, spaces, the dashboard, browser data migration beyond Chromium's importer and
+   tree tabs, browser data migration beyond Chromium's importer and
    the rest of the shell remain later slices.
+   A first slice of [spaces](spaces.md) exists in source: named windows with commands to open, switch and
+   reopen them. Icons and a visible switcher remain.
    Source/browser checks do not publish an installed feature or complete #8.
 4. Add local tab/process attribution and safe manual resource controls in #29. Do not silently
    lose unsaved state or impose ordinary-browsing hard limits by default. Later extension,
    agent, and model owners add their metrics when those runtimes exist.
    The first bounded [resource overview](resource-overview.md) adds native, local
-   CPU and memory footprint visibility using Chromium's task providers.
+   CPU, memory footprint and network visibility using Chromium's task providers.
    One row represents one process; only the owning window/profile's tab details
    are shown. Shared totals and unavailable samples are explicitly labeled.
    Its [manual controls](resource-overview.md#manual-controls) hibernate, wake and end
@@ -266,8 +275,9 @@ CI workflow, telemetry, source checkout, or developer tools are prerequisites fo
    [Pause](resource-overview.md#pause-and-resume) freezes background tabs through Chromium's
    freezing votes, and an opt-in, per-profile
    [background tab memory limit](resource-overview.md#background-tab-memory-limit), off by
-   default, hibernates only background tabs that lose nothing. Network, storage and battery
-   metrics, other resource domains and adapters remain unimplemented. This
+   default, hibernates only background tabs that lose nothing. A
+   [network rate](resource-overview.md#metrics-and-attribution) and estimated battery use are shown per process,
+   and site storage for the sites of the tabs. Other resource domains and adapters remain unimplemented. This
    source slice is not an installed-preview update or completion of #29.
 
 **Exit gate:** Separate profiles cannot read each other's protected data; migration/restart/safe-mode
@@ -289,12 +299,29 @@ rejected.
 
 1. Build the encrypted audit/event/redaction foundation in #10 on #4. It does not depend on
    completion of every privacy feature in #9; privacy adapters can follow the core store.
+   The foundation exists in source: an encrypted, signed and redacted [audit log](audit-log.md) of
+   updater decisions, managed profile changes and changed privacy settings, with evidence files,
+   retention, signed bundles and OTLP export. Per-profile and per-workspace logs, automatic capture and replay remain, and need
+   the agents, developer tools and workspaces of later phases.
 2. Build #9 on the profile/mode and audit foundations: blocking, permission ledger, firewall,
    proxy/DNS controls, explicit boundary transfers, quarantine, panic, and expiring exceptions.
-   Add passive TLS/certificate visibility in #28 without weakening Chromium validation.
+   Add passive TLS/certificate visibility in #28 without weakening Chromium validation. A first
+   slice exists in source: [connection details and warnings](connection-details.md) in the site
+   information panel, with stricter rules in managed Incognito and Guest. A revocation list remains.
+   information panel. A revocation list and stricter per-mode policy remain.
+   [Risky downloads](risky-downloads.md) wait until the user keeps them; scanning and a sandboxed
+   preview remain.
+   A profile can use its [own proxy](proxy-dns.md); proxy chains, VPN and more kinds of encrypted DNS
+   remain.
+   [Firewall rules](firewall.md) by name, address, port and site exist in source; rules by time, kind of
+   request, extension and workspace remain.
    On-device [threat-list blocking](threat-protection.md) already replaces part of the removed
-   Safe Browsing protection (#42); #9's blocking and block-reason inspection build on it.
-3. Implement the vault in #11, including origin-bound autofill, the existing opt-in
+   Safe Browsing protection (#42). A first blocker slice exists in source:
+   [ad and tracker blocking](ad-tracker-blocking.md) with bundled lists, 30-day site exceptions,
+   the matching rule in the console, hidden ad elements, custom rules, optional regional
+   lists and a list of blocked sites per page. Scriptlets remain. One
+   [list of allowed permissions](permission-list.md) exists too; one-visit grants by default remain.
+3. Implement the vault in #11 following its reviewed [design](vault-design.md), including origin-bound autofill, the existing opt-in
    [password breach checks](threat-protection.md#password-breach-checks), locking/recovery, revocable secret
    handles, and explicitly approved imports. Ordinary nonsecret browsing stays usable while locked.
 4. Add Privacy Containers and evaluate #30's coherent per-site identities against a documented
@@ -312,6 +339,9 @@ ordinary browser usable when these optional tools are disabled and ship the next
 
 1. Ship #13's direct-to-provider clean view, original-view escape hatch, removal report, and
    visible failure behavior. Provider terms and supported transforms are documented.
+   An early aggregation slice for #61 exists in source: [Stainless Search](search-aggregator.md)
+   merges results from Wikimedia projects and a user-run SearXNG instance, fetched directly,
+   with per-source failures shown. It does not clean provider pages; that stays in #13.
 2. Ship optional E2EE sync/backups/restore in #12 after the vault and audit foundations. Validate
    two-device pairing, conflict handling, revocation, offline use, and recovery without a
    server-side reset. Later workspace/extension data integrates only when implemented.
@@ -414,7 +444,8 @@ Publish the appropriate packages and evidence; do not claim support for untested
   a repeatable local source build. Bit-for-bit artifact reproducibility is separately tracked in #6.
 - [ ] Keep Chromium security maintenance active from Phase 1. Record each baseline and review known
   findings before release; target critical fixes within 24 hours and other security fixes within
-  72 hours as in #6. These are engineering targets, not a claim of an existing service.
+  72 hours as in #6. A [daily monitor](build-macos.md#maintaining-chromium) reports a newer
+  Mac Stable release; the targets remain engineering targets, not a staffed service.
 - [ ] Pass the baseline browser smoke flows and the tests for every newly enabled capability.
   Keep Chromium sandboxing, site isolation, and certificate checks enabled; no automatic telemetry.
 - [ ] Download and install the actual package on a supported clean user/host, eject its image,

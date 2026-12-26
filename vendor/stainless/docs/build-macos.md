@@ -37,10 +37,16 @@ typing, beep or open system input UI.
 `CHROME_HEADLESS=1` suppresses crash dialogs; it does not isolate WindowServer,
 focus or keyboard input. Neither `--headless=new`, a virtual-display assertion,
 background application behavior, a disposable HOME nor mock Keychain establishes
-desktop-input isolation. The same precaution applies to aggregate commands that
-launch AppKit GUI helpers: `./tools/stainless test`, `package`, and also `build`,
-which finishes by running the updater's offscreen Swift branding, token-template,
-launch-observation and managed-profile checks.
+desktop-input isolation.
+
+**`./tools/stainless test`, `build`, `smoke` and `package` may run on the maintainer's own
+Mac** when the maintainer chooses to (decision of 2026-12-19). They are lower risk, not
+isolated: the updater's Swift checks set the `prohibited` activation policy, so macOS does not
+let them become the active app; the smoke runs `--headless=new` with a disposable HOME, mock
+Keychain and synthetic profiles; disk images mount with `-nobrowse`. None of them uses the
+clipboard, the installed app or the user's browser profile. If one ever takes focus or shows
+a window, stop it and treat that as a bug. The rest of this section applies to the native
+browser test targets above.
 
 Use a **dedicated macOS test VM or separate test host**, with its own logged-in
 GUI environment and no personal keyboard input forwarded into it. Close any VM
@@ -76,8 +82,8 @@ Treat unisolated fixture profiles and logs as potentially sensitive.
 | Requirement | Baseline |
 | --- | --- |
 | Build host | Apple Silicon Mac with an APFS source/cache volume |
-| Xcode | Full Xcode 27.2 (build 27B52), license accepted, installed anywhere. `doctor`, `bootstrap`, `patch-check` and `test` accept 26.6 or newer; `compile` and `build` need exactly the version the [local-service inputs](local-services.md) pin, and `doctor` warns when the selected Xcode is another one |
-| macOS SDK | 27.2 for `compile` and `build`, 26.5 or newer otherwise; the actual SDK is recorded in every build manifest |
+| Xcode | Full Xcode 27.3 (build 27C47), license accepted, installed anywhere. `doctor`, `bootstrap`, `patch-check` and `test` accept 26.6 or newer; `compile` and `build` need exactly the version the [local-service inputs](local-services.md) pin, and `doctor` warns when the selected Xcode is another one |
+| macOS SDK | 27.3 for `compile` and `build`, 26.5 or newer otherwise; the actual SDK is recorded in every build manifest |
 | Metal compiler | Xcode's optional Metal Toolchain component, required by ANGLE's Metal shaders |
 | Memory | At least 16 GiB; 32 GiB or more recommended |
 | Disk | At least 100 GiB free before fetching; reserve 300 GiB or more for sources, outputs, packages and backups |
@@ -165,7 +171,7 @@ use owned synthetic browser processes and an isolated HOME, without developer to
 The native checks cover metadata/create/launch/recovery transport, bundled-helper selection,
 lifecycle, error reporting and keyboard control order. An offscreen render or isolated
 HOME does not prove that an AppKit process cannot activate or receive desktop input;
-run GUI helpers under the [isolation requirement](#native-macos-gui-test-isolation).
+see [where each command may run](#native-macos-gui-test-isolation).
 They also run AppKit recovery controls against the actual production Rust helper in an empty
 synthetic HOME without developer tools on PATH: live start acknowledgement, cold admission
 after normal fixture-browser exit, verified backup, new-identity restore, original preservation
@@ -257,13 +263,20 @@ they do not produce or validate a new browser installer.
 `./tools/stainless smoke /exact/path/to/Stainless.app` uses the matching locally built ChromeDriver
 and disposable profiles to exercise HTTP navigation/find, tabs, downloads, DevTools/PDF,
 restart/history and Incognito isolation, and rejection of a synthetic self-signed HTTPS site.
+It opens a second window beside the existing tabs, reads from the search settings page that a
+new profile's address-bar engine is DuckDuckGo without sending a search, and saves one
+synthetic bookmark, which must be in the profile's `Bookmarks` file after the browser quits
+and still listed by the bookmark manager after the later restarts.
 The synthetic browser uses Chromium's mock Keychain and never imports the user's profile.
 It never uses `--no-sandbox` or disables TLS validation. Browser-command automation
-is not proof of desktop-input isolation; native GUI execution must follow the
-[separate-host/session requirement](#native-macos-gui-test-isolation).
+is not proof of desktop-input isolation; see
+[where each command may run](#native-macos-gui-test-isolation).
 The extended smoke also checks an actual cross-origin out-of-process iframe and native
-`sandbox_check` status for its own renderer children. Native UI, bookmarks/session restoration
-and clean-host checks remain separate release gates. The synthetic TLS fixture needs the macOS `openssl` command.
+`sandbox_check` status for its own renderer children. It runs two roots at once and checks that
+no child process of one browser can reach
+[the other live root](profile-isolation.md#live-storage-denial-between-roots); those two
+disposable roots are under `target/`. Native UI, session restoration
+and clean-host install checks remain separate release gates. The synthetic TLS fixture needs the macOS `openssl` command.
 Its HTTPS server uses the pinned Python standard library and binds only to loopback,
 including on Macs whose bundled LibreSSL cannot bind `s_server` to a specific host.
 The smoke also loads IANA's public `https://example.com/` fixture to verify normal trusted
@@ -289,9 +302,11 @@ inside-out, runs that local browser smoke against the staged app, and produces:
 - `Stainless-VERSION-macos-arm64.zip`, the complete app consumed by the updater.
 - `stainless-preview.json`, identifying the release, platform, version, build, schema, ZIP name,
   size and SHA-256.
-- `SHA256SUMS`, `stainless-build.json`, `Cargo.lock`, Chromium/Rust notices, Rust dependency sources,
+- `SHA256SUMS`, `stainless-build.json`, `Cargo.lock`, SPDX and CycloneDX [SBOMs](sbom.md),
+  Chromium/Rust notices, Rust dependency sources,
   installation instructions, `profile-isolation.md` with native chooser/ownership/recovery limits,
-  `degoogling.md` with unavailable features/replacement gaps,
+  `degoogling.md` with unavailable features/replacement gaps, `stainless-docs.zip` with all
+  documentation of the source revision for offline reading,
   and explicit unverified release status.
 
 The DMG retains a 720-by-480 icon-view layout, 128-point app/Applications icons,
@@ -409,6 +424,7 @@ does not retain Git credentials. Dependency/build caches are disposable accelera
 Hosted CI does **not** fetch or build Chromium, run the source fixtures requiring Chromium's
 pinned Node/TypeScript tree or produce a DMG. `./tools/stainless test` also exercises
 `scripts/release.sh` against a synthetic Git remote, GitHub CLI and build tools. The separate
+[Chromium monitor](#maintaining-chromium) runs daily and only manages its tracking issue. The
 [release workflow](../.github/workflows/release.yml) runs only for pushed release tags: it
 re-verifies a draft staged from the build host and publishes it, as described in
 [releasing](releasing.md). The opt-in real-payload tests
@@ -437,6 +453,7 @@ and enabled**:
 | --- | --- |
 | Tabs/windows | New tab, new window, new Incognito window, close tab, duplicate tab, reopen closed tab |
 | Page/navigation | Find, back, forward, reload, zoom in/out/reset, focus the address bar |
+| Spaces | New, switch and next [space](spaces.md) |
 | Local browser UI | Bookmark this tab, bookmark manager, history, downloads, settings |
 
 Labels, existing shortcut hints and dispatch come from the owning browser's ActionItems and command
@@ -497,7 +514,8 @@ source/browser/runtime provenance. The latter uses a test-only bounded worker;
 see its [resource limits and invocation](local-services.md#bounded-resource-fixture).
 
 `--native-tests` also links `stainless_privacy_unittests`, which covers
-[threat-list and Pwned Passwords parsing](threat-protection.md#verification). It starts no
+[threat-list and Pwned Passwords parsing](threat-protection.md#verification) and the
+release notes, staged-update and Safe Storage key rotation checks. It starts no
 browser or AppKit UI, so unlike the fixtures above it may run on a developer desktop:
 
 ```sh
@@ -550,7 +568,7 @@ customizable binding and remain available if palette invocation is removed or ch
 This is unpublished source functionality, not a feature added to an installed preview.
 
 The browser-owned, modeless Views editor shows the current and default primary shortcut for the
-**19 browser actions listed above plus command-palette invocation**. It does not remap
+**22 browser actions listed above plus command-palette invocation**. It does not remap
 every Chromium command, website shortcut, extension command, DevTools/app/popup window,
 platform shortcut or global OS binding. Existing Chromium aliases, including download and
 navigation alternatives, stay intact until their action is customized; customizing or
@@ -759,12 +777,13 @@ in its most-visited cache after the testing config's `LRUCacheMemoryConsumer` ex
 shrank that cache. The testing config also forced over a thousand other experiments,
 including Google New Tab page and Lens studies. The smoke now requires that
 `chrome://version` reports no field-trial testing config.
-`compile` and `build` write it to the output directory with two generated lines,
-`stainless_product_version` and `stainless_product_build`, taken from the manifest. The About
+`compile` and `build` write it to the output directory with three generated lines:
+`stainless_product_version` and `stainless_product_build`, taken from the manifest, and
+`stainless_release_notes`, the [release notes](releasing.md#release-notes) as Base64. The About
 and `chrome://version` pages show that release first, then the Chromium version, for example
 `Version 0.1.0-preview.10 (build 10) powered by Chromium 159.0.8154.34 (arm64)`. A version
 change rebuilds only the files that read it; packaging checks the generated arguments.
-The [fifty patches](../chromium/patches/) separate identity, browsing defaults/telemetry,
+The [fifty-four patches](../chromium/patches/) separate identity, browsing defaults/telemetry,
 macOS updater integration, translated/native branding, Google-service removal and managed
 mode/local-settings integration, temporary managed startup Safe Mode, the native command palette
 profile-local shortcut customization, previewed portable keymaps and a
@@ -801,8 +820,13 @@ opt-in [lazy tab restoration](session-restore.md), resource-overview
 [pause and the background tab memory limit](resource-overview.md#pause-and-resume),
 [settings transfer](settings-transfer.md),
 [per-root Safe Storage keys](profile-isolation.md#per-root-safe-storage-keys), the
-managed mode policy-matrix browser tests and user-invoked
-[local page and search-result summaries](local-services.md#local-page-and-search-result-summaries).
+managed mode policy-matrix browser tests, user-invoked
+[local page and search-result summaries](local-services.md#local-page-and-search-result-summaries),
+the optional [Stainless Search](search-aggregator.md) page,
+[automatic tab sleep](resource-overview.md#automatic-tab-sleep), and the
+[What's New page](install-macos.md#whats-new) with the in-browser
+[restart to update](install-macos.md#restart-from-the-browser) bar, and
+[Safe Storage key rotation](profile-isolation.md#moving-to-a-new-key).
 The first fourteen patch files are unchanged by the service slice.
 The Safe Mode shared startup selector is
 declared in the existing GN constants target. The generated product-version arguments and
@@ -812,7 +836,7 @@ The source build also prepares the fixed CPU-only translation/OCR/speech/vision 
 libraries, verifies their native input/configuration/advisory/notice evidence,
 and embeds/signs them in the built framework before browser checks. This adds
 no automatic model download or feature enablement. Its pinned native
-tool manifest requires Xcode/SDK 27.2. Native build inputs default to
+tool manifest requires Xcode/SDK 27.3. Native build inputs default to
 `$STAINLESS_CACHE_DIR/local-services`; an absolute external
 `STAINLESS_SERVICES_CACHE_DIR` can select an existing dedicated native build
 cache. This is not the installed browser's root-bound model cache.
@@ -872,25 +896,65 @@ overrides are removed from coordinated engine commands; no publisher keys are em
 
 Build manifests record the product commit/dirty state, upstream revisions, patch hashes, GN
 arguments, Cargo lockfile, resolved Chromium dependencies, actual Xcode/SDK/Rust/Swift versions
-and build-host macOS. This is repeatability evidence, not bit-for-bit reproducibility or SLSA.
+and build-host macOS. The [SBOMs](sbom.md) list the same inputs in SPDX and CycloneDX form.
+This is repeatability evidence, not bit-for-bit reproducibility or SLSA.
 
 ## Maintaining Chromium
 
-**Source provenance checked 2026-11-25T14:55:08Z** with `./tools/stainless security-status`:
-fresh [official Mac Stable metadata](https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=1)
+**Source provenance checked 2026-12-18T18:40Z** with `./tools/stainless security-status`:
+fresh [official Mac Stable metadata](https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=20)
 and the full revision's
-[official source VERSION](https://chromium.googlesource.com/chromium/src/+/4deb883708d3d25100c5aac2148aafc95dae95ac/chrome/VERSION?format=TEXT)
-agree on **Chromium 159.0.8154.34**.
+[official source VERSION](https://chromium.googlesource.com/chromium/src/+/c939902b6dafdbe4085a31c5703569f2efd56588/chrome/VERSION?format=TEXT)
+agree on **Chromium 160.0.8195.45**.
 
 | Source | Version | Full Chromium revision |
 | --- | --- | --- |
-| Previous pin (159 rebase, unreleased) | 159.0.8154.13 | `4d790f9eb4c8abe65b8aaa3feba664e7c734ba56` |
-| Current pin / official Mac Stable at check time | 159.0.8154.34 | `4deb883708d3d25100c5aac2148aafc95dae95ac` |
+| Previous pin (0.1.0-preview.12 and 13) | 160.0.8195.19 | `5a8465c2f0d8a642643ed08b19b7070c354b5cad` |
+| Current pin / official Mac Stable at check time | 160.0.8195.45 | `c939902b6dafdbe4085a31c5703569f2efd56588` |
 
-The [November 24 early Stable notes](https://chromereleases.googleblog.com/2026/11/early-stable-update-for-desktop_027920431.html)
-announce 159.0.8154.33/.34 for Windows and Mac without a separate security-fix count. Re-query
-rather than treating this dated record as current release approval. The complete 34-patch stack
-applies unchanged to .34, and its clang, lld and ninja binaries match the local-service pins.
+Re-query rather than treating this dated record as current release approval.
+
+### Move to 160.0.8195.45
+
+A patch-level move inside milestone 160, found by the daily Chromium monitor's check.
+
+- All 52 patches apply unchanged to the new revision (`./tools/stainless fetch`, exact
+  `git apply`, no fuzz). No patch was regenerated.
+- `DEPS` moves Skia, V8, ANGLE, PDFium, Dawn, DevTools and two other dependencies. The clang
+  package (`llvmorg-24-init-22876-g87a9299d-2`) is unchanged, and the clang and `ld64.lld`
+  hashes in `chromium/services-inputs.json` match the new checkout.
+- Upstream's [early Stable post](https://chromereleases.googleblog.com/2026/12/early-stable-update-for-desktop_0238121502.html)
+  for 160.0.8195.44/.45 lists no security fixes; the
+  [change log](https://chromium.googlesource.com/chromium/src/+log/160.0.8195.19..160.0.8195.45?pretty=fuller&n=10000)
+  has the detail.
+- `build`, `test`, the headless `smoke` and `package` pass on 2026-12-19 on the maintainer's Mac
+  (macOS 27.2.1, Xcode 27.3, SDK 27.3). Published as 0.1.0-preview.14.
+- **Not verified:** the native browser GUI test targets have not run on 160.0.8195.45.
+
+### Move to 160.0.8195.19
+
+All 52 patches are rebased. Upstream changes the patches now follow:
+
+- Browser commands run through the Actions framework; the command controller only keeps the
+  Stainless enable-state hunks, and the Stainless commands are `ActionItem`s.
+- Password Manager templates moved from `.html` to Lit `.html.ts`, several settings pages moved
+  to Lit, and the `*MixinLit` mixins lost their suffix. 0006 ports the same removals; 0033
+  restores the Checkup page, sidebar entry and Pwned Passwords toggle in the new templates.
+- New WebUI lint rules: template loop variables are named `item`, members the template does
+  not read are `private`, and a static `loadTimeData` boolean is not a reactive property.
+- `TableView::set_observer()` became `SetObserver()`, `PushMessagingService::Unsubscribe()`
+  lost its sender id, `base::Base64UrlEncode()` returns its result,
+  `PageNode::GetLastVisibilityChangeTime()` became `GetVisibilityState().last_change_time`,
+  and `PDFiumPage::GetImageForOcr()` became `GetImageBitmap()`.
+- `RenderFrameObserver::OnMainFrameViewportRectangleChanged()` was removed. The local image
+  annotator now rechecks the viewport on scroll only; a resize alone waits for the next scroll
+  or annotation pass.
+- Upstream took infobar id 141, so the Stainless startup safe mode and site compatibility
+  infobars use 142 and 143.
+- The local-service clang and lld pins follow the 160 toolchain; ninja is unchanged.
+- Tracked prefs written into `Preferences` without their integrity hash are no longer kept.
+  The Safe Mode smoke therefore sets the startup type through Settings and pins its saved tab
+  with `chrome.tabs`, and reads both from `Preferences` or `Secure Preferences`.
 
 The notes below record the move from 158 to 159.0.8154.13.
 
@@ -958,18 +1022,39 @@ or request a check only to inspect freshness without changing sources.
 
 The skill compares fresh official Mac Stable metadata with both pinned version and revision,
 verifies the upstream source version, preserves the downstream stack and requires actual
-browser verification. The skill does not add a background watcher or scheduled automation;
-source/native CI does not replace daily maintenance and fresh release checks.
+browser verification. Source/native CI does not replace fresh release checks.
 
-Before publishing, and daily while a preview is supported:
+The [Chromium monitor workflow](../.github/workflows/chromium-monitor.yml) runs
+`security-status --report` on `main` every day at 06:23 UTC and on manual dispatch, then
+[`scripts/chromium_monitor.py`](../scripts/chromium_monitor.py) keeps one issue labeled
+`chromium-monitor` in step:
+
+| Result | Issue |
+| --- | --- |
+| Pin is behind official Mac Stable | Opened with both versions and revisions, the evidence links and the 24-hour and 72-hour dates counted from detection; retitled and commented when upstream moves again |
+| Pin is newer than, or has a different revision from, official Mac Stable | Opened as a provenance discrepancy that says not to downgrade |
+| Pin matches | Closed with a comment |
+| Evidence unavailable, invalid or inconsistent | Nothing changes; the run fails |
+
+The monitor only reports. It cannot tell a critical fix from another one, so read the
+[Chrome Releases](https://chromereleases.googleblog.com/search/label/Stable%20updates) post
+and record the severity on the issue. It does not rebase, build, publish or check which
+Chromium the published previews contain: a closed issue means `main` is current, not that
+installed browsers are. Its token can read the repository and write issues, nothing else.
+GitHub pauses scheduled workflows after 60 days without repository activity and may delay or
+skip a run, so a quiet monitor is not evidence that the pin is current.
+
+Before publishing, and whenever the monitor has not run:
 
 ```sh
 ./tools/stainless security-status
 cargo audit --deny warnings
 ```
 
-`security-status` validates fresh official Mac Stable metadata, compares both pinned version
-and full revision, and verifies that the official revision's `chrome/VERSION` agrees. It records
+`security-status` validates fresh official Mac Stable metadata, takes the numerically highest
+listed version (an older milestone's respin can be listed after the newest release), compares
+both pinned version and full revision, and verifies that the official revision's
+`chrome/VERSION` agrees. `--report PATH` also writes the comparison as JSON. It records
 the check time and official URLs. Invalid, unavailable or inconsistent provenance blocks the
 check rather than reporting the pin current.
 
@@ -978,7 +1063,8 @@ provenance discrepancy: by default, preserve it and stop browser build/package/p
 until resolved, rather than automatically downgrading or reusing an old check. The explicitly
 requested local preview.5 experiment above does not waive the publication gate. Version comparison
 is numeric, including every component. The 24-hour critical/72-hour other-security-fix response
-targets are engineering targets, not an already staffed monitoring service.
+targets are engineering targets. The monitor detects a new release within about a day;
+nobody is on call to meet them.
 
 To rebase, edit the pin, preserve the old checkout/package, fetch into the new revision's separate
 cache directory, resolve patch failures explicitly and run `patch-check`. Never silently discard
@@ -1095,6 +1181,65 @@ way and checked on **2026-11-28**:
 This is source and browser evidence, not a package, release, installed feature or clean-host
 check.
 
+### Automatic tab sleep source evidence
+
+Patch 0052 ([automatic tab sleep](resource-overview.md#automatic-tab-sleep)) was built the
+same way and checked on **2026-12-12**:
+
+- `patch-check` verifies the complete 52-patch stack. The browser and
+  `stainless_command_palette_tests` were built with `autoninja` in the same output directory.
+- In an isolated Tart macOS 26.6 VM with its own console session, no viewer and no forwarded
+  input, the documented `--gtest_filter='Stainless*-*.MANUAL_*'` run passes all **169** tests,
+  three of them new. The VM ran the host's build tree from a read-only share, remounted and
+  hash-checked before the run.
+- The built app was measured with the [benchmark](benchmarks.md#tab-sleep) on the build host,
+  headless, with disposable profiles. `./tools/stainless smoke` was not run for this patch.
+
+| Built executable | SHA-256 |
+| --- | --- |
+| Browser launcher | `3fdd34046d1365ee3dbacf9c64631ab06bdee2d96140cadedfefcde688fbc3a0` |
+| Native fixture | `960b85731d4b4c1b4a039f3bd689d6810a8eff1f3d0cd9a766b930fca19e6128` |
+
+This is source and browser evidence, not a package, release, installed feature or clean-host
+check.
+
+### Stainless Search source evidence
+
+Patch 0051 ([Stainless Search](search-aggregator.md)) was built the same way and checked on
+**2026-12-11**:
+
+- `patch-check` verifies the complete 51-patch stack, and `compile --native-tests` builds it.
+- On the build host, which launches no GUI, `stainless_privacy_unittests
+  --gtest_filter='StainlessSearch*'` passes all **23** tests.
+- In an isolated Tart macOS 26.6 VM with its own console session, no viewer and no forwarded
+  input, the documented `--gtest_filter='Stainless*-*.MANUAL_*'` run passes all **166** tests,
+  eight of them new. The VM ran the host's build tree from a read-only share. A share that
+  stays mounted across a rebuild can keep serving the previous executable: remount it, or
+  compare the executable's hash, before trusting a result.
+- First runs found three defects, fixed before the result above: the page's resource filter
+  did not expect the query in its request path, so every address with `?q=` loaded an error
+  page; the shared unit-test runner does not start Mojo, which the loader tests need; and the
+  address bar test compared the tab's `stainless:` address with the `chrome:` form.
+- The built browser, driven by its matching ChromeDriver in the same VM, showed the
+  confirmation gate before sending anything and then returned live results; see the
+  [live check](search-aggregator.md#live-check). The complete `./tools/stainless smoke` was
+  not run for this patch.
+- `security-status` at 2026-12-11T18:36Z reports the pin **159.0.8154.34** /
+  `4deb883708d3d25100c5aac2148aafc95dae95ac` superseded by official Mac Stable
+  **160.0.8195.19**. This patch does not change the pin.
+
+| Built executable | SHA-256 |
+| --- | --- |
+| Browser launcher | `4b5d3376a71cf7815e1b3232ac2443514649ca5ec77f4da0149d32585cadcfed` |
+| Stainless Framework | `862ba1849abffc95a59a988e7f09db5e508367ab11871aa317197455b968823f` |
+| `stainless_privacy_unittests` | `4c447d441d9187ae937fbf1f123b429d8f4399c78dd7991e2d14df10a508b31d` |
+| `stainless_command_palette_tests` | `6aa6861f6c10c437e0527a24cd6b358618106ac860016a3bb484535163a7da06` |
+| Matching ChromeDriver | `e83e2cf14f2d364867406a8a01d456323155864fe045817f5e22df9226d921f7` |
+
+The launcher and framework hashes are from the final coordinator build, which re-signs the
+bundle after the test run; the two test executables are the ones that ran. This is source and
+browser evidence, not a package, release, installed feature or clean-host check.
+
 ## Publication
 
 Stainless source is licensed under [Apache-2.0](../LICENSE) and vulnerability reports follow
@@ -1145,6 +1290,21 @@ STAINLESS_TEST_PACKAGE_DIR="$PWD/dist/0.1.0-preview.2" \
 
 These tests inject startup success/failure signals explicitly. They do not claim a real
 network download, native browser restart or user-configured private authorization.
+
+Another opt-in test updates an older app from an [update mirror](update-mirrors.md) alone, with
+GitHub unreachable. It clones the given app, so the original is only read:
+
+```sh
+STAINLESS_TEST_PREVIOUS_APP="/path/to/older/Stainless.app" \
+STAINLESS_TEST_PACKAGE_DIR="$PWD/dist/0.1.0-preview.15" \
+  cargo test --locked -p stainless-updater --lib real_app_updates -- --ignored --nocapture
+```
+
+The mirror is a loopback HTTPS server with a test-only certificate authority, and the health
+signal is injected. The mirror serves only a feed [signed](update-signing.md) with synthetic
+keys. The download, signature and other checks, staging, app exchange and profile snapshot are real.
+It passed on 2026-12-24 with preview.15's published payload. The older app was a copy of
+preview.15 relabelled as preview.14, not the published preview.14.
 
 The ordinary Rust suite also exercises the production HTTPS discovery/download client through
 a loopback-only synthetic GitHub proxy. It generates an ephemeral CA/certificate using the

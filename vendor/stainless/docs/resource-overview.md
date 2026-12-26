@@ -1,15 +1,15 @@
 # Local resource overview
 
-Current source adds **View > Resource Overview...** and the same entry in the
+Stainless adds **View > Resource Overview...** and the same entry in the
 browser's three-dot menu on macOS. It is a browser-owned native view with
 [safe manual controls](#manual-controls), not a replacement shell or the complete
 [#29 resource manager](https://github.com/stainless-browser/stainless/issues/29).
-This source slice does not update the installed preview or publish a browser.
+The network, battery and site storage columns are new in preview.17.
 
 ## Metrics and attribution
 
 The view reuses Chromium's task-manager providers, process groups and background
-CPU/memory sampling. It does not scrape the OS process list or inspect other apps.
+CPU/memory sampling and network byte counts. It does not scrape the OS process list or inspect other apps.
 There is one row per represented process, even when multiple visible tabs share it.
 
 | Column | Meaning |
@@ -19,6 +19,9 @@ There is one row per represented process, even when multiple visible tabs share 
 | Attribution | Browser/GPU/utility totals are shared across this browser instance. Renderer totals are shared process measurements with approximate tab attribution, never evenly divided among tabs. |
 | CPU (%) | Chromium's last completed background sample for the whole process. 100% represents one CPU core; multithreaded processes can exceed 100%. |
 | Memory footprint (MiB) | Chromium's process footprint in mebibytes, rounded to one decimal place. 1 MiB is 1,048,576 bytes. It is not an exact tab allocation, JS heap, or total physical RAM impact. |
+| Network (KiB/s) | Data the whole process sent and received during Chromium's last sample, in kibibytes per second, rounded to one decimal place. 1 KiB is 1,024 bytes. It is a rate, not a running total. |
+| Battery use, estimate (W) | Average power of the whole process over about the last five seconds, in watts, from the energy that macOS counts for it. |
+| Site storage (MiB) | What the sites of the row's tabs keep in databases, service worker caches and files, in mebibytes, rounded to one decimal place. **n/a** for rows without a website. |
 
 Renderer rows can include out-of-process frames and cached renderers associated
 with an owned tab. Their process totals can also include other tabs, workers and
@@ -26,6 +29,26 @@ engine overhead. Browser, GPU and utility processes cannot be allocated reliably
 to individual windows or profiles. No complete profile/browser total is claimed;
 unrepresented background/extension/worker processes are not silently counted as
 zero. Dedicated extension, workspace, agent and model attribution remains later work.
+
+Network traffic follows the tab that asked for it. Chromium credits traffic it cannot link to
+a tab, such as the browser's own requests, to the Browser row, which can include other
+profiles. The first network sample can contain data counted before the overview asked for
+rates, for example while the background tab memory limit was sampling. The overview skips that
+sample, so network readings can appear a moment after CPU and memory.
+
+Battery use is an **estimate**. It is the change in the energy counter that macOS keeps for each process,
+divided by the time between two readings. It is not a reading of the battery: the screen is not in it, and
+macOS does not say how completely it covers graphics and wireless work. The value is shown on mains
+power too. It is for comparing rows, not for working out how long the battery will last. A Mac that does
+not count energy per process shows **Unavailable**.
+
+Site storage comes from Chromium's storage quota system and is read again about every ten seconds
+while the overview is open. It belongs to the site, not to the tab: two tabs of the same site show the
+same amount, and it stays when the tab closes, so the column cannot be added up. It covers exactly the
+address in the tab, so another subdomain counts separately, and so does what other sites embedded in
+the page store. Cookies, `localStorage` and the cache of loaded files are not part of it. An Incognito
+window shows only what that session keeps, which is gone when the session ends. If one site of a row
+cannot be read, the row says **Unavailable** instead of showing a total that is too low.
 
 **Collecting...** means no completed Chromium sample has reached the view yet.
 **Unavailable** means there is no valid measurement, not zero. A tab without a
@@ -54,8 +77,9 @@ same-user isolation claim.
 
 Everything stays in the browser process and transient native view state. There
 is no history persistence, export, telemetry, account, cloud endpoint, helper
-protocol, root privilege or new runtime service. The view requests only CPU and
-memory refreshes at Chromium's one-second observer cadence. Closing it or its
+protocol, root privilege or new runtime service. The view requests only CPU,
+memory and network-rate refreshes at Chromium's one-second observer cadence, and reads the energy
+counters and site storage itself, less often. Closing it or its
 owner removes its tab/provider observers and clears its rows. If another resource
 view or Chromium Task Manager is open, Chromium retains only the refresh work
 required by those remaining observers.
@@ -91,7 +115,7 @@ request is explicit. It refuses, and changes nothing, when any tab in the row:
 - is visible or the window's active tab;
 - may have unsaved input: form interaction, user edits, or a page that would ask
   **Leave site?** (a `beforeunload` handler after user activation);
-- is playing or recently played audio, or shows picture-in-picture;
+- is playing video or audio, recently played audio, or shows picture-in-picture;
 - is using the camera or microphone, or capturing or sharing a tab, window or screen;
 - is connected to a Bluetooth or USB device, shows a PDF, or has DevTools open;
 - is pinned, or kept active by a site setting, policy, extension or app window;
@@ -151,6 +175,32 @@ With the limit off, nothing is sampled and nothing is hibernated automatically. 
 Chromium's approximate process footprint, so a renderer shared by several tabs is judged as a
 whole. Turning the limit off clears the last decision.
 
+### Automatic tab sleep
+
+**Sleep background tabs after** puts a background tab to sleep once it has been hidden for the
+chosen time: 5, 15 or 30 minutes, 1 hour (the default), 2 hours, 4 hours or **Never**. It is a
+per-profile, unsynced setting (`stainless.resources.tab_sleep_minutes`). Private windows show
+their profile's choice and follow it, but cannot change it.
+
+Sleeping is the same hibernation as **Hibernate tabs**: the tab stays in the tab strip with its
+title, address and history, its renderer is released, and it reloads when selected. Once a
+minute the browser looks for tabs of the profile that have been hidden for the whole time and
+sleeps only those that **Hibernate tabs** would allow. A tab keeps running while it is selected
+or visible, pinned, playing or capturing media, connected to a device, showing a PDF, open in
+DevTools, set to keep active, or holding possible unsaved input (a form field, a
+"Leave site?" handler). Nothing is sampled or measured for this; only the time since the tab
+was last shown counts.
+
+Playing media always keeps a tab awake: a video that is playing, any sound, sound that stopped
+less than a minute ago, and picture-in-picture. This also applies to **Hibernate tabs**, **End
+process** and the memory limit. Chromium itself pauses a muted video, or one without a sound
+track, when its tab is hidden, so that video counts as paused, not playing.
+
+A sleeping tab loses in-page state that the site does not save itself: scroll position in some
+pages, a paused video's position, or a web app's unsaved in-memory state. Choose a longer time,
+or **Never**, for a profile where that matters. The memory this frees is measured in the
+[benchmark](benchmarks.md#tab-sleep).
+
 ## Navigation and limits
 
 The table receives initial focus. Arrow keys, Home/End and scrolling use
@@ -162,7 +212,7 @@ Headers, the table name and unavailable status use native accessibility and
 localized resources. New Stainless labels follow the existing untranslated
 resource convention; physical keyboard/VoiceOver evidence remains separate.
 
-The view does not activate tabs. Network, storage, battery, extension, workspace, agent and model
+The view does not activate tabs. Extension, workspace, agent and model
 metrics and dashboard adapters are not implemented here. No numerical performance or
 reliability gate is introduced.
 Ordinary browsing is unchanged. Chromium's existing Task Manager keeps its
@@ -178,6 +228,18 @@ owned headless Chromium profiles and the real task-manager providers, not a
 mock table, installed Chrome, desktop input or the real Keychain.
 See the [native build/run commands](build-macos.md#browser-command-palette).
 Use `--gtest_filter='StainlessResourceOverview*:StainlessResourceControls*'` for just this slice.
+
+**Network column, 2026-12-24:** the 55-patch browser and native fixture compile on Chromium
+160.0.8195.45. The new `NetworkRatesCoverOnlyTrafficWhileOpen` journey and the extended ones have
+not been run yet; they need an isolated macOS session.
+
+**Verified tab sleep, 2026-12-12:** the 52-patch browser and native fixture passed the three
+tab sleep journeys in an isolated Tart macOS 26.6 VM with no viewer or forwarded input. Tabs
+hidden for less than the chosen time, selected tabs and a "Leave site?" tab kept running;
+long-hidden background tabs slept, a private window's included, and reloaded as discarded
+pages. A background tab playing a video with sound stayed awake however long it was hidden,
+as did a tab marked audible. The control shows 1 hour by default, **Never** when off, and is
+disabled in private windows. All 169 tests of the documented `Stainless*` run passed.
 
 **Verified pause and memory limit, 2026-11-28:** the 49-patch browser and native fixture,
 built through `./tools/stainless compile --native-tests`, passed the four

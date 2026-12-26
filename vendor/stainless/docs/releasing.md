@@ -20,10 +20,11 @@ flowchart LR
 
 ## Requirements
 
-- A **dedicated macOS build host or VM** with its own GUI session and no forwarded personal
-  keyboard input. `test` and `package` launch AppKit helpers and the full browser smoke; see
-  [native GUI-test isolation](build-macos.md#native-macos-gui-test-isolation). The script
-  refuses to build without `--isolated-host`.
+- A macOS build host. `test` and `package` launch AppKit helpers and the headless browser
+  smoke; see [native GUI-test isolation](build-macos.md#native-macos-gui-test-isolation). The
+  script refuses to build until you say which host it is: `--isolated-host` for a dedicated
+  host or VM with its own GUI session and no forwarded personal keyboard input, or
+  `--this-mac` for the maintainer's own Mac.
 - Everything in the [build guide](build-macos.md#requirements): Apple Silicon, full Xcode,
   the Chromium cache (`./tools/stainless bootstrap` done once) and free disk.
 - `gh` authenticated for github.com with permission to push branches and tags, open and merge
@@ -50,8 +51,10 @@ Then release on the build host:
 | Option | Meaning |
 | --- | --- |
 | `-n`, `--dry-run` | Show the plan only |
-| `--isolated-host` | Confirm the dedicated build host; required when a build will run |
+| `--isolated-host` | Confirm a dedicated build host. This or `--this-mac` is required when a build will run |
+| `--this-mac` | Accept building and smoke-testing on the maintainer's own Mac, which is not isolated |
 | `--keep-artifacts` | Keep other Chromium revision caches and older `dist/` packages after the release |
+| `--update-key PATH` | [Update signing key](update-signing.md#sign-a-release) file, required while the source pins keys. Default `~/.signing/stainless/release.key`, if it exists. Repeat it for several keys |
 | `--jobs N` | Chromium build parallelism, 1 to 64 (default 8) |
 | `--remote R`, `--base B` | Release remote and base branch (defaults `origin`, `main`) |
 
@@ -60,6 +63,19 @@ Then release on the build host:
 `STAINLESS_RELEASE_MERGE_TIMEOUT` (1800 s), `STAINLESS_RELEASE_RUN_TIMEOUT` (600 s for the
 release workflow to appear), `STAINLESS_RELEASE_STOP_GRACE` (30 s between SIGTERM and SIGKILL
 when stopping a step) and `STAINLESS_RELEASE_POLL_INTERVAL` (10 s).
+
+### Release notes
+
+The browser's [What's New page](install-macos.md#whats-new) shows
+[`chromium/release-notes.json`](../chromium/release-notes.json). Add an entry for the next
+version, newest first, with short user-facing changes as plain text, in the pull requests that
+make those changes. Builds leave out entries newer than `product.version` and fail when the
+current version has none. The release script stops before the version bump when the requested
+version has no entry.
+
+The release's page on GitHub starts with the pull requests and commits merged since the previous
+preview, oldest first. `./tools/stainless publish` takes them from the Git history of `main`, so use
+clear pull request titles.
 
 ### Versions
 
@@ -77,7 +93,8 @@ for example `0.1.0-preview.4` to `0.1.0-preview.8` (previews 5 to 7 were never p
 ## What the script does
 
 1. **Preflight.** Validates the version, tools, `gh` authentication, remote identity, the
-   script's freshness against `origin/main` and existing PR, tag, draft and package state.
+   script's freshness against `origin/main`, the [release notes](#release-notes) and existing
+   PR, tag, draft and package state.
    One release runs at a time per repository (lock in the Git common directory).
 2. **Bump PR** (only when `main` does not already carry the version). In a temporary
    worktree from fresh `origin/main` it sets `product.version`/`product.build` in
@@ -92,7 +109,8 @@ for example `0.1.0-preview.4` to `0.1.0-preview.8` (previews 5 to 7 were never p
    `security-status`, `cargo audit --deny warnings`, `test`, `build --jobs N` and `package`.
    `test` runs before `build` because it rebuilds the updater UI whose hash `build` records.
    The package moves to `dist/VERSION` in your checkout.
-4. **Stage.** `./tools/stainless publish dist/VERSION` re-verifies the package (checksums,
+4. **Sign and stage.** When the source [pins update keys](update-signing.md), signs the feed in the
+   foreground and asks for each key's passphrase; the script waits there. `./tools/stainless publish dist/VERSION` re-verifies the package (checksums,
    clean source revision equal to the release commit, license and security policy, current
    Chromium stable, RustSec) and uploads it to a **draft** prerelease targeting that commit.
 5. **Tag.** Creates and pushes the annotated `stainless-preview-vVERSION` tag at the release
@@ -147,8 +165,9 @@ that job. Runs for the same tag never cancel each other. It:
 1. Requires an annotated tag on `main` that matches the source manifest version.
 2. Requires a staged prerelease; a draft must target the tagged commit.
 3. Downloads every asset and runs `./tools/stainless verify-release`: `SHA256SUMS` and no
-   unlisted assets, the update feed, a clean build from the tagged commit, the packaged
-   license and `SECURITY.md`, **current Mac Stable Chromium** and `cargo audit`.
+   unlisted assets, the update feed and its signature when keys are pinned, a clean build from the tagged commit, the packaged
+   license and `SECURITY.md`, both [SBOMs](sbom.md) regenerated from the package's own
+   inputs, `stainless-docs.zip` rebuilt from the tagged commit, **current Mac Stable Chromium** and `cargo audit`.
 4. Checks the uploaded asset digests reported by GitHub against `SHA256SUMS`.
 5. Publishes the draft as a prerelease and confirms the tag still points to the commit.
 
@@ -168,7 +187,7 @@ Fix the cause and rerun the same command. The script reconstructs state from Git
 | --- | --- |
 | Validation, before the PR | Nothing was pushed; starts again |
 | PR checks failed or merge refused | The PR stays open; fix it there (or merge it per repository rules), then rerun to resume the same PR |
-| Build, test or package failed | The merged bump is reused; rebuilds at the same commit (Chromium output in the cache is incremental) |
+| Build, test or package failed | The merged bump is reused; rebuilds at the current base head, so fixes merged since then are included (Chromium output in the cache is incremental) |
 | Staging failed with a partial draft | Inspect `gh release view TAG`, delete only that unpublished draft, then rerun |
 | Release workflow failed | The draft stays unpublished; rerun to rerun the failed jobs once and watch them. If the fix needs new source, release a new version |
 | Already published | Verifies the release, tag and digests, publishes nothing, then runs the [cleanup](#cleanup) |
@@ -186,6 +205,7 @@ Without the script, from a clean checkout of the release commit on the build hos
 ./tools/stainless test
 ./tools/stainless build --jobs 8
 ./tools/stainless package
+./tools/stainless sign-update dist/VERSION KEY   # only when update keys are pinned
 ./tools/stainless publish dist/VERSION   # uploads a draft only
 git tag -a stainless-preview-vVERSION -m "release: VERSION" && git push origin stainless-preview-vVERSION
 ```
