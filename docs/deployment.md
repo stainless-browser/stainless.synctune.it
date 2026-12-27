@@ -50,7 +50,7 @@ These are static checks, not a full audit: also check keyboard use and a screen 
 changing the layout.
 
 `scripts/check-external.mjs` requests every external URL the site links to, with retries for
-rate limits. It needs network access, so it runs in its own workflow. A 403 from a site listed in
+rate limits, slow pages and dropped connections. It needs network access, so it runs in its own workflow. A 403 from a site listed in
 `refusesServers` is only reported, because those sites block CI servers but open in a browser.
 
 ## GitHub Pages

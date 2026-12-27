@@ -30,6 +30,7 @@ export const sections = [
     pages: [
       { source: "docs/degoogling.md", path: "docs/degoogling/", label: "Feature availability" },
       { source: "docs/vault.md", path: "docs/vault/", label: "Vault" },
+      { source: "docs/vault-checklist.md", path: "docs/vault-checklist/", label: "Vault checklist" },
       { source: "docs/ad-tracker-blocking.md", path: "docs/ad-tracker-blocking/", label: "Ad and tracker blocking" },
       { source: "docs/threat-protection.md", path: "docs/threat-protection/", label: "Threat lists and breach checks" },
       { source: "docs/risky-downloads.md", path: "docs/risky-downloads/", label: "Risky downloads" },

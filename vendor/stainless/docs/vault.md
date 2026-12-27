@@ -14,10 +14,23 @@ Open it with **Vault** in the app menu or the [command palette](build-macos.md#b
 
 1. Choose how to unlock it: Touch ID or this Mac's password, a passphrase of at least 12 characters, or both. A
    Mac without a usable Secure Enclave needs the passphrase.
-2. Write down the **recovery key** and type three parts of it back. Nothing is saved before that.
+2. Choose the kind of **recovery key**: one key, or [parts](#a-recovery-key-in-parts).
+3. Write it down and type the groups of it that the page asks for. Nothing is saved before that.
 
 Keep the recovery key somewhere that is not this Mac. It is the only way in if the Mac is gone and you set no
 passphrase. Nobody can reset a vault: **if you lose every way to unlock it, its contents are lost.**
+
+### A recovery key in parts
+
+*After preview.18.* Instead of one key you can get 3 parts, of which any 2 open the vault, or 5 parts, of which any 3
+do. Then no single place or person can open it, and you can lose a part.
+
+- Keep each part in another place, or give it to someone you trust. A single part tells nothing about the key.
+- Whoever has enough parts **and the vault file** can open the vault. Nobody can take a part back: if you no longer trust
+  someone, make a new recovery key.
+- Each part says how many are needed. To open the vault, choose **Use the recovery key** and enter enough parts, one
+  after another, in any order.
+- Parts of different recovery keys do not work together, and the whole key is never shown.
 
 ## Use it
 
@@ -29,7 +42,8 @@ passphrase. Nobody can reset a vault: **if you lose every way to unlock it, its 
 - For **one-time codes**, paste the key that a site shows when you set up an authenticator app into the password's
   item. **Copy code** then copies the current code and says how long the site takes it. The key itself is never
   shown again, so keep the site's recovery codes. If the password and the key are in the same vault, somebody who
-  opens it has both. Codes that count uses instead of time are not supported, and codes are not filled in yet.
+  opens it has both. Codes that count uses instead of time are not supported. Stainless can also
+  [fill in the code on a login page](#one-time-codes-on-websites).
 - An **API token** can be shown and copied. Websites you note for it are only a reminder for now.
 - A **card** keeps the number, the name and the month it expires. The list shows the last four digits; showing or
   copying the number asks every time. **The security code and the PIN are never saved**, also not from an import.
@@ -60,7 +74,7 @@ filled until you choose one.
   user for login.example, inside shop.example". Choosing it asks for Touch ID or your password every time and names both
   sites. There is no row if a page around the form is plain HTTP. A user name field has room for one account; click the
   password field to see all of them.
-- **Not after a certificate warning,** and not in Incognito.
+- **Not after a certificate warning,** and [in Incognito](#in-incognito) only if you turn that on.
 - **New passwords go only to the vault** once you have one. If it is locked, saving asks for Touch ID or your
   password first. Without Touch ID, saving is offered only while the vault is unlocked. For plain HTTP sites and
   server prompts it is not offered at all.
@@ -249,7 +263,8 @@ because it shows no password.
 Unlock the vault and open **Ways to unlock**. You can renew or turn off Touch ID, set, change or remove the passphrase,
 and make a new recovery key. Each change asks for Touch ID or your password. Touch ID or a passphrase must remain.
 
-A new recovery key counts only after you typed three parts of it back. If you cancel, the vault locks and the old
+A new recovery key is one key or [parts](#a-recovery-key-in-parts), as you choose, and replaces the old one. It counts
+only after you typed the groups that the page asks for. If you cancel, the vault locks and the old
 key stays valid.
 
 Every change makes a new key for the whole vault. An old copy of the vault file, for example in a backup, still opens
@@ -271,23 +286,47 @@ copy apart. The [threat model](vault-design.md#threat-model) lists every case.
 The [audit log](audit-log.md) of the installed app records that a vault was created, deleted or opens in another way,
 and each import and export. It never records which item you used.
 
+## In Incognito
+
+Incognito windows do not use the vault. To change that, open `chrome://vault` in a normal window, unlock it and turn on
+**Fill in Incognito windows too**. Incognito windows of this profile can then fill its passwords, one-time codes, cards
+and addresses, and sign in with its passkeys.
+
+- Nothing is filled before you choose it, and the prompts are the same as in a normal window.
+- Incognito never changes the vault. It does not offer to save a password, to make a passkey or to add a site to an
+  item.
+- **Signing in tells the site who you are,** also in Incognito.
+- The vault is one for all windows of the profile. If you unlock it in Incognito, it is open in the normal windows too.
+- Client certificates are not offered in Incognito.
+
 ## Where it is not available
 
-Incognito, managed Incognito and Guest have no vault. Passwords you saved before are still in Chromium's password
+Managed Incognito, Guest and Hardened Onion have no vault. Passwords you saved before are still in Chromium's password
 manager. The vault reads them only when you open the import.
 
 ## Backups and other Macs
 
-A profile backup contains the vault as it is, encrypted. On another Mac, Touch ID does not open it, because its key
+A profile backup, also an [encrypted one](profile-isolation.md#encrypted-backup-files), contains the vault as it is, encrypted. On another Mac, Touch ID does not open it, because its key
 stays in the Secure Enclave of the Mac that made it. Use the passphrase or the recovery key there.
+
+## One-time codes on websites
+
+Click the field for the code. If an item of the unlocked vault has a key for codes and lists exactly this address, the
+list offers **Fill one-time code** with its user name. The code is made when you choose it, not before, and the page gets
+nothing until then. Pages with one box for each digit are filled at once. If the vault is locked, the list offers to
+unlock it; click the field again afterwards.
+
+- You are not asked before a code is filled on the site's own page, as for its password.
+- Fields inside a frame are not offered a code, because another site could show the frame to trick you.
+- Stainless finds the field by the page's own mark (`autocomplete="one-time-code"`) or by names such as "OTP", "2FA" or
+  "verification code". It does this on your Mac.
+- If a site takes the code too late, clear the field or click it again for the next one.
 
 ## Not there yet
 
 - Checkup in the password manager looks only at Chromium's own passwords, and the vault's check only at its own. A
   password that is in both is not reported as used twice.
-- Incognito cannot use the vault of its profile.
-- One-time codes are copied by hand; the vault does not fill them into pages.
+- One-time codes for a field inside a frame, or for a field that Stainless does not recognize, are copied by hand.
 - Sync between devices, and handles for agents. Both wait until Stainless has sync and agents.
-- A recovery key split into shares.
 - Signing Stainless with an Apple Developer ID, which would make attacks by other programs on this Mac harder. To be
   decided before a stable release.

@@ -136,6 +136,13 @@ recovery key ───────┘                                         �
   X25519 key is derived from it, and the vault key is wrapped with HPKE (RFC 9180). You type part of it back
   before the vault is ready, and setup does not finish without it. It is never stored, logged or put on the
   clipboard by itself.
+- **Parts of the recovery key,** optional: Shamir's secret sharing over GF(2^8) with the polynomial of AES, for each
+  byte of the key. The numbers of parts are fixed: any 2 of 3, or any 3 of 5. A part is 40 bytes, shown as 16
+  groups: how many are needed and its number (1 byte), a random number that all parts of one key share (3), the share
+  (32) and a checksum (4). Fewer parts than needed say nothing about the key. The worker makes and combines them, in
+  constant time, and the slot is the same as for one key, so the vault file does not say which kind it is. Neither
+  BoringSSL nor CryptoKit has this, so it is about 60 lines of our own, checked against parts from the separate
+  Python program.
 - **Passphrase slot,** optional: scrypt with N = 2^17, r = 8 and p = 1, about 128 MiB, then the same as for
   the recovery key. The values are stored, and lower ones are refused. Argon2id would be the first choice, but
   Chromium does not contain it, and scrypt is accepted where it is missing. The numbers are the minimum of the
@@ -143,7 +150,7 @@ recovery key ───────┘                                         �
   25 December 2026.
 - **Items** use AES-256-GCM with a new random key for every version of an item. The vault ID, item ID, version
   and format are authenticated, so items cannot be swapped.
-- Only these standard constructions are used, all from BoringSSL and CryptoKit. CryptoKit exists only for Swift,
+- Only these standard constructions are used, all from BoringSSL and CryptoKit except the parts. CryptoKit exists only for Swift,
   so one small Swift file is compiled with the Swift compiler that Chromium pins, and links the Swift library
   that is part of macOS.
 
@@ -238,7 +245,7 @@ read the clipboard until then. Universal Clipboard does not get the copy.
 | Kind | First version | Notes |
 | --- | --- | --- |
 | Password | Yes | Through Chromium's `PasswordStoreBackend` |
-| One-time code | Yes | Shown and copied; filling later |
+| One-time code | Yes | Copied, or filled into the site's own pages. The worker makes a code for a page only if the item lists its exact origin |
 | Secure note, API token | Yes | Tokens can be injected once developer tools need them |
 | Passkey | Second | Portable by default: recovered and exported with the vault. When you create one you can tie it to this Mac instead; it is then lost with the Mac |
 | Card, address, persona | Third | Card security codes and PINs are never saved. An address has a name, email and phone too, so each one is a persona |
@@ -261,8 +268,9 @@ N = 2^20 are refused.
 
 ## Other parts of Stainless
 
-- **Incognito:** has no vault for now. Using the vault of its profile after you ask for it, without saving to it,
-  is not built. Managed Incognito profiles, Guest and Hardened Onion never have a vault.
+- **Incognito:** has no vault of its own. The user can turn on that it fills from the vault of its profile, which is
+  off by default. It gets the vault only where something is filled or signed; every place that saves asks for the
+  vault of the window's own profile, and Incognito has none. Managed Incognito profiles, Guest and Hardened Onion never have a vault.
 - **Audit log:** records that a vault was created, a slot changed, or an export or import happened. By default it
   records no use of an item, because that would reveal browsing. Never a site, title or value.
 - **Breach checks:** the existing opt-in check can also run on unlocked items, and sends the same five characters
@@ -293,7 +301,7 @@ It extends the [architecture threat model](architecture-threat-model.md#threat-m
 | Crash dumps and swap | The worker turns off crash dumps for itself and locks the memory of its keys | The browser's own dump can hold a value that was in use. Dumps stay on this Mac |
 | Malicious import file | Parsed in the sandbox, with limits on size and count | Wrong but valid entries; the preview shows them |
 | Leaked handle | Bound to connection, item, action and origin; short, single use | Nothing beyond that one action |
-| Lost recovery key | You can make a new one while you can still unlock | **If every slot is lost, the vault is lost** |
+| Lost recovery key | You can make a new one while you can still unlock. In parts, one or two may be lost | **If every slot is lost, the vault is lost** |
 | Rogue release | [Signed updates](update-signing.md) | Whoever controls the signing key can ship a build that steals secrets |
 
 ## How it will be tested
@@ -341,8 +349,8 @@ Each step is one pull request that is useful or harmless on its own. Nothing sho
 
 1. File format, keys and slots as a library, with known answers and a fuzzer. *Done:* `components/stainless_vault`
 2. The worker, its interface and handles. *Done:* `components/stainless_vault/worker`
-3. The Secure Enclave slot with a prototype of the prompt. *Done:* `components/stainless_vault/enclave`, except
-   that a person still has to [check the prompt](#checking-the-prompt)
+3. The Secure Enclave slot with a prototype of the prompt. *Done:* `components/stainless_vault/enclave`. The
+   prompt was [checked by hand](#checking-the-prompt) on 26 December 2026
 4. Create, unlock, lock, recover and delete a vault, with secure notes. *Done:* `chrome/browser/stainless_vault`
 5. Passwords: saving, exact-origin filling, lookalike warning, import from Chromium, and the question for
    frames of other sites. *Done*

@@ -8,7 +8,7 @@ confirmed the new browser healthy. Preview.9 to preview.11 can't update automati
 [clean-user verification procedure](update-verification.md) holds the recorded runs and the
 gates that remain open.
 
-The newest published preview is **0.1.0-preview.17** (Chromium 160.0.8195.45); see
+The newest published preview is **0.1.0-preview.18** (Chromium 160.0.8195.45); see
 [project status](status.md#published-previews) for what each preview adds.
 **Google Safe Browsing, phishing/download reputation and password-leak checks are removed.**
 Preview.9 and later replace phishing and malware checks with on-device
@@ -20,9 +20,9 @@ enabled.
 
 ## Local development candidate
 
-Preview.17 is published on [Releases](https://github.com/stainless-browser/stainless/releases);
+Preview.18 is published on [Releases](https://github.com/stainless-browser/stainless/releases);
 see [project status](status.md) for what it adds. The default branch is versioned
-0.1.0-preview.18, which is prepared for release. A local package from it is a development
+0.1.0-preview.18 until the next one is prepared. A local package from it is a development
 build, not a release; publishing follows the [release process](releasing.md).
 
 Local preview.5 to preview.7 candidates were built and checked locally but never published.
@@ -412,7 +412,8 @@ keep the profile untouched and install the latest working DMG instead.
 
 If staging is corrupt, use **Check for Updates** to retry. Keep copies of releases/build
 manifests and do not delete the previous app or snapshots until you have a healthy replacement.
-Backups contain sensitive plaintext Chromium profile data and are not an encrypted vault.
+Backups contain sensitive plaintext Chromium profile data. After preview.18, **Save Encrypted File...** in the
+same window saves a whole profile to one [encrypted file](profile-isolation.md#encrypted-backup-files) that also works on another Mac.
 
 ## Trust and current limitations
 

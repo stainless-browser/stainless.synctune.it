@@ -17,7 +17,8 @@ read those files. A metadata-only registry is not a sandboxed metadata-only coor
 
 ## Versioned ownership
 
-Registry format 1, metadata protocol 1 and manual backup format 1 are independent versions.
+Registry format 1, metadata protocol 1, manual backup format 1 and
+[encrypted backup](#encrypted-backup-files) format 1 are independent versions.
 New native updater transactions use journal format 2, profile-snapshot format 1 and recovery-plan
 format 1. Older installed helpers do not gain that coverage until replaced.
 The product's existing `profile_schema` stays **1**. No encrypted-store migration, profile-data
@@ -521,11 +522,16 @@ Recovery uses a separate bundled `profile-recovery` command with helper capabili
 {"protocol_version":1,"request":{"operation":"list"}}
 {"protocol_version":1,"request":{"operation":"backup","profile_id":"p-IDENTIFIER000000","confirmed":true}}
 {"protocol_version":1,"request":{"operation":"restore","backup_id":"b-IDENTIFIER000000","label":"Recovered copy","confirmed":true}}
+{"protocol_version":1,"request":{"operation":"export","profile_id":"p-IDENTIFIER000000","file":"/PATH/work.age","passphrase":"...","keychain_keys":true,"confirmed":true}}
+{"protocol_version":1,"request":{"operation":"inspect","file":"/PATH/work.age","passphrase":"..."}}
+{"protocol_version":1,"request":{"operation":"import","file":"/PATH/work.age","passphrase":"...","label":"Restored","confirmed":true}}
 ```
 
 Use the actual generated 18-character IDs, not these illustrative identifiers. Listing accepts
 an optional `after` backup-ID cursor and returns up to 64 records plus `next_after`.
-Unknown fields/versions/operations, absent/false confirmation and arbitrary paths/arguments
+The last three are for [encrypted files](#encrypted-backup-files); an `export` without `profile_id` saves the profile
+used without the chooser. Requests come on standard input, so other processes cannot see the passphrase.
+Unknown fields/versions/operations, absent/false confirmation, relative paths and extra arguments
 are rejected. App/helper identity is revalidated under the appropriate installation lock;
 the same production backup/restore implementation serves developer and native callers.
 This trusted local operator command is not an exposed renderer, IPC or network capability.
@@ -540,12 +546,12 @@ is still outstanding. This explicit Chromium 158 experiment does not resolve the
 | --- | --- |
 | Each browser process | Owns one managed root and its renderer/utility state. Existing Chromium sandbox/site isolation/TLS stay enabled. Same-user browser processes are not denied each other's files by a new sandbox. |
 | Chromium Safe Storage | Each new persistent root uses its own `Stainless Safe Storage` / `Stainless <key ID>` item; managed Incognito and Guest use the shared `Stainless` account. Older roots [move to their own item](#moving-to-a-new-key) and keep the shared one to read old values ([per-root keys](#per-root-safe-storage-keys)). This protects selected Chromium secrets, not every store. |
-| Updater | Trusted file-level access to the preview and registered roots while browsers are closed; not metadata-only authority. Its GitHub credential remains in `dev.stainless.browser.preview-updates` / `github-read-token`, separate from browsing secrets. The profile crate/tool has no credential-reading, network or Keychain dependency. |
+| Updater | Trusted file-level access to the preview and registered roots while browsers are closed; not metadata-only authority. Its GitHub credential remains in `dev.stainless.browser.preview-updates` / `github-read-token`, separate from browsing secrets. The profile crate has no network dependency. It uses the Keychain only for the keys in [encrypted backup files](#encrypted-backup-files). |
 | Vault worker | Exists for the [vault](vault.md), one process per open vault. It must own per-profile key generation/unlock/rotation, minimize/zeroize key bytes and exclude them from dumps. Only session-bound, profile-scoped, purpose-limited, revocable handles may cross its authenticated IPC boundary; never raw keys. |
 | Future shell/coordinator | Must run with metadata-only authority and no decrypted-store/vault API or shared extension/storage process state. Separate sandboxed workers and versioned Mojo are required before claiming that enforcement. The local tool is not that service. |
 
-No whole-profile-encryption algorithm, encrypted database format or recoverable key-export
-scheme is selected here. The future migration must explicitly identify plaintext legacy data,
+No encryption for a profile in use or encrypted database format is selected here.
+[Encrypted backup files](#encrypted-backup-files) protect only the copy. The future migration must explicitly identify plaintext legacy data,
 create/verify encrypted stores and backups, define key-loss/rotation behavior, and test that
 the coordinator and other profiles cannot read plaintext. Existing OS administrators/kernel
 compromise are out of scope; malicious sites/extensions/tools/models and compromised same-user
@@ -614,7 +620,61 @@ Keep the matching prior app and its release/build manifests yourself; profile ba
 contain an application bundle or export Keychain items. Restore is same-account data recovery,
 not a promise that cookies/passwords can be decrypted on another account/Mac. External
 extension/download resources referenced by Chromium preferences are not copied from arbitrary
-host paths. These backups contain sensitive plaintext, not an encrypted vault.
+host paths. These backups contain sensitive plaintext. For a copy that leaves this Mac, use an
+[encrypted backup file](#encrypted-backup-files).
+
+## Encrypted backup files
+
+*After preview.18.* One file holds a whole profile, encrypted with a passphrase you choose.
+
+In the app, open **Managed Profiles... > Backup / Restore...** and quit every Stainless browser:
+
+- **Save Encrypted File...** asks for the profile, a new passphrase twice and where to save the file. The
+  profile that Stainless uses without the chooser is in the list too.
+- **Restore Encrypted File...** asks for the file and its passphrase, shows what is in it and asks for a name.
+  Then it makes a new profile. Open it from the chooser.
+
+The developer tool does the same:
+
+```sh
+./tools/stainless profiles export p-IDENTIFIER ~/Desktop/work.age
+./tools/stainless profiles export-main /Applications/Stainless.app ~/Desktop/stainless.age
+./tools/stainless profiles export p-IDENTIFIER ~/Desktop/work.age without-keys
+./tools/stainless profiles inspect ~/Desktop/work.age
+./tools/stainless profiles import ~/Desktop/work.age "Restored"
+```
+
+`export-main` saves the profile that Stainless uses without the chooser. `inspect` shows the name,
+date, browser version, size and Chromium profiles in the file, and whether there is a vault. It does not
+check the files; `import` does. `import` always makes a new profile and never changes an existing one.
+
+- **The passphrase** needs at least 12 characters and is only asked for in the dialog or terminal, never
+  taken from arguments or the environment. Nobody can open the file without it, and there is no reset.
+- **Keychain keys:** cookies, passwords and cards saved in Chromium's own manager and Web Push state are
+  encrypted with keys in the [login Keychain](#per-root-safe-storage-keys). The file includes those keys, so
+  that everything works on another Mac too. macOS asks before the tool may read each key: answer **Allow**.
+  Add `without-keys` to leave them out. Then those values stay readable only on this Mac and user;
+  history, bookmarks, settings and sessions move in any case. The output says how many keys are in the file
+  and how many are missing.
+- **Restoring keys:** a key that is already in the Keychain is not replaced. The key that older profiles share
+  gets an item of its own, because the other Mac may have a shared one with another value. No program may
+  read a restored key without a question, so macOS asks once when Stainless first opens the profile.
+  Anyone who can open the file can read the saved passwords in it.
+- **The vault** moves with the profile. On another Mac it opens with its recovery key or passphrase, not with
+  Touch ID.
+- **Format:** an [age](https://age-encryption.org/v1) file with a passphrase (scrypt, N = 2^18), so
+  `age --decrypt` opens it too. Inside is a tar file: `stainless-backup.json`, format 1, lists every
+  file with its SHA-256, and the files follow under `data/`.
+- **Checks:** changed, cut or extended files are refused, and so are links, paths outside the profile, files
+  that are not in the list and backups of a newer format. The file shows only its size and that it opens
+  with a passphrase.
+- After writing, the tool decrypts the whole file again and compares it with the profile. It never
+  replaces an existing file, and removes an unfinished one if something fails. A restore that fails
+  removes its unfinished copy, because that is decrypted.
+- A profile that was restored needs a Stainless at least as new as the one that made the backup.
+
+There is no choice of parts yet, such as only bookmarks. The [activity log](audit-log.md) records that a file was
+saved or restored, never its name, the profile's name or the passphrase.
 
 ## Native multi-root update recovery
 
@@ -677,6 +737,8 @@ not authenticated against same-user tampering.
 ./tools/stainless profiles open /Applications/Stainless.app p-IDENTIFIER incognito https://example.com/
 ./tools/stainless profiles backup p-IDENTIFIER
 ./tools/stainless profiles restore b-IDENTIFIER "Recovered copy"
+./tools/stainless profiles export p-IDENTIFIER ~/Desktop/work.age
+./tools/stainless profiles import ~/Desktop/work.age "Restored"
 printf '%s\n' '{"protocol_version":1,"request":{"operation":"list"}}' |
   ./tools/stainless profiles metadata
 ```
@@ -691,6 +753,7 @@ repository's pinned Rust toolchain; installed browsers do not gain a compiler de
 | Live/inconsistent migration | Shared updater/browser lock, singleton refusal, pending-transaction checks, verified cold copies. | Unknown/manual browser builds must not bypass the inherited installation lock. |
 | Data loss or incompatible restore | Original and failed roots retained; clone restore, hashes, commit markers, schema/version floors, interrupted-copy/future-format rejection. | Real bookmark/session/native restart and clean-host recovery need candidate-specific evidence. |
 | Partial automatic rollback | Multi-root snapshot rejection, per-root/app exchange interruption, durable registry/floor restoration, permission-repair retry and legacy-coverage refusal. | A previously published helper cannot snapshot managed roots retroactively; real installed multi-root recovery remains an open release gate. |
+| Lost, stolen or changed backup file | [Encrypted backup files](#encrypted-backup-files): authenticated encryption, full read-back, and tests with changed, cut and forged files. | A weak passphrase can be guessed offline and then gives the saved passwords too. The restored profile is plaintext again. |
 | Filesystem/metadata substitution | Strict IDs/fields, duplicate/path rejection, no-follow regular-file checks, directory/link checks. | Same-user attackers can tamper with files and hashes together; inventories are corruption checks, not authenticated backups. |
 | Confused-deputy/key leakage | Metadata-only request/response shapes reject paths, launch arguments, browsing/key operations and oversized/unknown requests. | No running Mojo service, per-profile key context, encrypted store or sandboxed coordinator yet. |
 

@@ -22,7 +22,7 @@ from which preview a newer feature is available.
 | [Proxy and DNS](proxy-dns.md) | Your own proxy for a profile, what does not use it, and encrypted DNS |
 | [Firewall](firewall.md) | Your own rules for what a profile may connect to, by name, address, port and site |
 | [Certificate and connection details](connection-details.md) | Who vouches for a site, how it is encrypted, what was not checked, and warnings when a connection gets weaker |
-| [Profiles, modes and recovery](profile-isolation.md) | Managed Standard/Incognito profiles, memory-only Guest, per-root Safe Storage keys, manual and automatic startup Safe Mode, backups and update recovery |
+| [Profiles, modes and recovery](profile-isolation.md) | Managed Standard/Incognito profiles, memory-only Guest, per-root Safe Storage keys, manual and automatic startup Safe Mode, backups, encrypted backup files and update recovery |
 | [Spaces](spaces.md) | Named windows of a profile that you can switch between and reopen |
 | [Session restore](session-restore.md) | Loading restored tabs only when selected, and reviewing the previous session in Safe Mode |
 | [New tab dashboard](new-tab-dashboard.md) | Optional local page with recently closed tabs, bookmarks, downloads and privacy settings |
@@ -53,6 +53,7 @@ from which preview a newer feature is available.
 | [SBOMs](sbom.md) | The SPDX and CycloneDX files in each package: contents, checks and limits |
 | [Phase 1 contract](phase-one.md) | Baseline architecture, process and storage boundaries, release evidence |
 | [Architecture and threat model](architecture-threat-model.md) | Versioned map of processes, IPC, keys and data stores; threats with mitigations, tests and residual risks |
+| [Vault checklist](vault-checklist.md) | What a person checks in real windows, about 20 minutes |
 | [Vault design](vault-design.md) | Reviewed design, threat model and order of work of the [vault](vault.md) |
 | [Update verification](update-verification.md) | Clean-user procedure for installed automatic updates |
 | [Local services](local-services.md) | Local runtime integration, including page and search-result summaries, model status and build-only probes (*experimental*) |

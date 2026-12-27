@@ -5,26 +5,37 @@ import { checkSite } from "./check.mjs";
 
 const directory = fileURLToPath(new URL("../dist/", import.meta.url));
 const timeout = 20_000;
+const attempts = 4;
 // Sites that answer browsers but refuse CI servers with a 403. Any other error still fails.
 const refusesServers = new Set(["easylist.to"]);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Slow pages and dropped connections get another try with more time.
 async function status(url) {
   for (let attempt = 1; ; attempt += 1) {
-    let code;
-    for (const method of ["HEAD", "GET"]) {
-      const response = await fetch(url, { method, redirect: "follow", signal: AbortSignal.timeout(timeout), headers: { "User-Agent": "stainless.synctune.it link check" } });
-      await response.body?.cancel();
-      code = response.status;
-      if (method === "HEAD" && [403, 404, 405, 501].includes(code)) continue;
-      if ((code === 429 || code >= 500) && attempt < 4) {
-        const wait = Math.min(Number(response.headers.get("retry-after")) || 5 * attempt, 60);
-        await sleep(wait * 1000);
-        code = undefined;
-      }
-      break;
+    try {
+      const code = await request(url, attempt);
+      if (code !== undefined) return code;
+    } catch (error) {
+      if (attempt === attempts) throw error;
+      await sleep(1000 * attempt);
     }
-    if (code !== undefined) return code;
+  }
+}
+
+// Nothing if the server asked to try again later.
+async function request(url, attempt) {
+  for (const method of ["HEAD", "GET"]) {
+    const response = await fetch(url, { method, redirect: "follow", signal: AbortSignal.timeout(timeout * attempt), headers: { "User-Agent": "stainless.synctune.it link check" } });
+    await response.body?.cancel();
+    const code = response.status;
+    if (method === "HEAD" && [403, 404, 405, 501].includes(code)) continue;
+    if ((code === 429 || code >= 500) && attempt < attempts) {
+      const wait = Math.min(Number(response.headers.get("retry-after")) || 5 * attempt, 60);
+      await sleep(wait * 1000);
+      return undefined;
+    }
+    return code;
   }
 }
 
