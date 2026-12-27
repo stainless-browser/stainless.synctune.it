@@ -152,6 +152,7 @@ New since preview.18:
 
 - The vault [fills one-time codes](vault.md#one-time-codes-on-websites) into the pages of the item's exact address.
 - Incognito windows can [fill from the vault](vault.md#in-incognito) if you turn that on. They never save to it.
+- The vault's recovery key can be [split into parts](vault.md#a-recovery-key-in-parts): any 2 of 3, or any 3 of 5.
 
 The unpackaged build of the current source passed the headless browser smoke on the maintainer's Mac on
 27 December 2026, and unlocking the vault with Touch ID was checked by hand. What was not run is
@@ -190,6 +191,8 @@ Open for the current source:
   that macOS asks only once for it. Also `ssh` and `git` with a key of the vault, with a real prompt, and a website that asks for one of its client certificates. These need a person: [the checklist](vault-checklist.md). The
   vault's menu items and locking when the Mac sleeps, the screen locks or the user switches need one too; tests
   send those events themselves.
+- An [encrypted backup](profile-isolation.md#encrypted-backup-files) of a real profile: the dialogs in the app, the macOS question for its
+  Keychain keys, and saved passwords and cookies in the browser after a restore, best on another Mac.
 
 ## Open release gates
 
