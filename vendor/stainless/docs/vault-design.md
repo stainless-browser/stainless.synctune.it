@@ -238,7 +238,7 @@ read the clipboard until then. Universal Clipboard does not get the copy.
 | Kind | First version | Notes |
 | --- | --- | --- |
 | Password | Yes | Through Chromium's `PasswordStoreBackend` |
-| One-time code | Yes | Shown and copied; filling later |
+| One-time code | Yes | Copied, or filled into the site's own pages. The worker makes a code for a page only if the item lists its exact origin |
 | Secure note, API token | Yes | Tokens can be injected once developer tools need them |
 | Passkey | Second | Portable by default: recovered and exported with the vault. When you create one you can tie it to this Mac instead; it is then lost with the Mac |
 | Card, address, persona | Third | Card security codes and PINs are never saved. An address has a name, email and phone too, so each one is a persona |
@@ -261,8 +261,9 @@ N = 2^20 are refused.
 
 ## Other parts of Stainless
 
-- **Incognito:** has no vault for now. Using the vault of its profile after you ask for it, without saving to it,
-  is not built. Managed Incognito profiles, Guest and Hardened Onion never have a vault.
+- **Incognito:** has no vault of its own. The user can turn on that it fills from the vault of its profile, which is
+  off by default. It gets the vault only where something is filled or signed; every place that saves asks for the
+  vault of the window's own profile, and Incognito has none. Managed Incognito profiles, Guest and Hardened Onion never have a vault.
 - **Audit log:** records that a vault was created, a slot changed, or an export or import happened. By default it
   records no use of an item, because that would reveal browsing. Never a site, title or value.
 - **Breach checks:** the existing opt-in check can also run on unlocked items, and sends the same five characters
@@ -341,8 +342,8 @@ Each step is one pull request that is useful or harmless on its own. Nothing sho
 
 1. File format, keys and slots as a library, with known answers and a fuzzer. *Done:* `components/stainless_vault`
 2. The worker, its interface and handles. *Done:* `components/stainless_vault/worker`
-3. The Secure Enclave slot with a prototype of the prompt. *Done:* `components/stainless_vault/enclave`, except
-   that a person still has to [check the prompt](#checking-the-prompt)
+3. The Secure Enclave slot with a prototype of the prompt. *Done:* `components/stainless_vault/enclave`. The
+   prompt was [checked by hand](#checking-the-prompt) on 26 December 2026
 4. Create, unlock, lock, recover and delete a vault, with secure notes. *Done:* `chrome/browser/stainless_vault`
 5. Passwords: saving, exact-origin filling, lookalike warning, import from Chromium, and the question for
    frames of other sites. *Done*
