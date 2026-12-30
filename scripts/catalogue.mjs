@@ -37,6 +37,8 @@ export const sections = [
       { source: "docs/permission-list.md", path: "docs/permission-list/", label: "Allowed permissions" },
       { source: "docs/firewall.md", path: "docs/firewall/", label: "Firewall" },
       { source: "docs/proxy-dns.md", path: "docs/proxy-dns/", label: "Proxy and DNS" },
+      { source: "docs/vpn.md", path: "docs/vpn/", label: "Your own VPN" },
+      { source: "docs/vpn-server.md", path: "docs/vpn-server/", label: "Your own VPN server" },
       { source: "docs/connection-details.md", path: "docs/connection-details/", label: "Certificate and connection details" },
       { source: "docs/audit-log.md", path: "docs/audit-log/", label: "Audit log" },
       { source: "docs/profile-isolation.md", path: "docs/profile-isolation/", label: "Profiles, modes and recovery" },
