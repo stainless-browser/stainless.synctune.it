@@ -174,6 +174,12 @@ Open for the current source:
 - A changed privacy setting reaching the audit log of an installed app. Both halves have tests; test
   browsers never write to the real log.
 - A SOCKS5 or HTTPS proxy, and a proxy that asks for a password. The smoke uses an HTTP proxy.
+- Stainless Search with a real Tor and a real onion address. The smoke uses a synthetic SOCKS server.
+- The VPN's sign in the toolbar of a real window. Tests cover when it shows and what it says.
+- The [VPN](vpn.md) with a real provider, a change of network, sleep, and in real windows. The program was tried by hand with
+  the [WireGuard server from the docs](vpn-server.md), in Docker on the same Mac, also with a restart of the server. The smoke
+  runs a WireGuard server on the same Mac. It covers pages, Incognito, WebRTC, a server that stops answering, a program
+  that ends, and a restart. Two profiles at the same time are tested only without windows.
 - That WebRTC calls stay inside the proxy. A test covers the setting, not a call.
 - Firewall rules with a real call, a WebTransport server, a WebSocket or an extension. The smoke covers
   pages, requests of pages and whether a call finds addresses.
@@ -193,6 +199,12 @@ Open for the current source:
   send those events themselves.
 - An [encrypted backup](profile-isolation.md#encrypted-backup-files) of a real profile: the dialogs in the app, the macOS question for its
   Keychain keys, and saved passwords and cookies in the browser after a restore, best on another Mac.
+- [Sync](sync-design.md) from the browser through a proxy, with a firewall rule for the server, or to a public domain with
+  a real certificate. The headless smoke connects `stainless://sync` to a real server on the same Mac, without a proxy or HTTPS,
+  and checks that bookmarks and a setting reach it encrypted, and that a deleted bookmark can be restored. It also joins the group of the command-line client, and brings a group back with its recovery key. Turning on sync of the vault is
+  checked up to the question for Touch ID, not after it, so no two real vaults synced through the browser either. Two real browsers never synced
+  with each other: tests connect two bookmark models with the real merging code. **Add a device** and **Remove** ask for Touch ID, so
+  they need a person, as does the question before many deletions. The smoke shows **Conflicts** made-up data, because only two browsers can make a real one.
 
 ## Open release gates
 

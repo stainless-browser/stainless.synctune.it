@@ -7,7 +7,7 @@ The vault is an encrypted store of its own in your profile. You open it with Tou
 a passphrase, and it locks by itself. It is optional: browsing works the same without it or while it is locked.
 
 Open it with **Vault** in the app menu or the [command palette](build-macos.md#browser-command-palette), or go to
-`chrome://vault`. **Lock Vault** is in the same places. Neither has a shortcut until you
+`stainless://vault` (up to preview.18: `chrome://vault`). **Lock Vault** is in the same places. Neither has a shortcut until you
 [set one](keymaps.md).
 
 ## Create it
@@ -288,7 +288,7 @@ and each import and export. It never records which item you used.
 
 ## In Incognito
 
-Incognito windows do not use the vault. To change that, open `chrome://vault` in a normal window, unlock it and turn on
+Incognito windows do not use the vault. To change that, open `stainless://vault` in a normal window, unlock it and turn on
 **Fill in Incognito windows too**. Incognito windows of this profile can then fill its passwords, one-time codes, cards
 and addresses, and sign in with its passkeys.
 
@@ -327,6 +327,7 @@ unlock it; click the field again afterwards.
 - Checkup in the password manager looks only at Chromium's own passwords, and the vault's check only at its own. A
   password that is in both is not reported as used twice.
 - One-time codes for a field inside a frame, or for a field that Stainless does not recognize, are copied by hand.
-- Sync between devices, and handles for agents. Both wait until Stainless has sync and agents.
+- Sync between devices. It is [being built](sync-design.md#the-vault), and needs a review of its own before a release.
+- Handles for agents. They wait until Stainless has agents.
 - Signing Stainless with an Apple Developer ID, which would make attacks by other programs on this Mac harder. To be
   decided before a stable release.
