@@ -8,11 +8,21 @@ truth for published versions; the linked docs hold the detailed evidence.
 
 ## Published previews
 
-- The newest published download is **0.1.0-preview.18, build 18**, an Apple Silicon prerelease
+- The newest published download is **0.1.0-preview.19, build 19**, an Apple Silicon prerelease
   built on official Mac Stable Chromium **160.0.8195.45**
+  ([release](https://github.com/stainless-browser/stainless/releases/tag/stainless-preview-v0.1.0-preview.19),
+  2026-12-30, source `72bdae7`). The app is unsigned and unnotarized; its update feed is signed. It adds:
+  - Experimental: [your own VPN](vpn.md) for a profile, and [sync](sync-design.md) of bookmarks, some settings, shortcuts and the
+    vault through [your own server](sync-server.md). Neither has a finished check: see [tests not run](#tests-not-run).
+  - The vault [fills one-time codes](vault.md#one-time-codes-on-websites) into the pages of the item's exact address.
+  - Incognito windows can [fill from the vault](vault.md#in-incognito) if you turn that on. They never save to it.
+  - The vault's recovery key can be [split into parts](vault.md#a-recovery-key-in-parts): any 2 of 3, or any 3 of 5.
+  - [Encrypted backup files](profile-isolation.md#encrypted-backup-files) of a whole profile.
+  - [Stainless Search](search-aggregator.md) can test your SearXNG instance, choose what it is asked for, and search through
+    your own Tor.
+- **0.1.0-preview.18**, build 18
   ([release](https://github.com/stainless-browser/stainless/releases/tag/stainless-preview-v0.1.0-preview.18),
-  2026-12-26, source `7b205d5`). The app is unsigned and unnotarized; its update feed is signed.
-  It adds an encrypted [vault](vault.md) for passwords, passkeys, one-time codes, API tokens, cards, addresses,
+  2026-12-26, source `7b205d5`), added an encrypted [vault](vault.md) for passwords, passkeys, one-time codes, API tokens, cards, addresses,
   SSH keys, client certificates and notes. It opens with Touch ID, a passphrase or a recovery key. Most of what
   it does in a real window [still has to be checked by hand](vault-checklist.md).
 - **0.1.0-preview.17**, build 17
@@ -126,7 +136,7 @@ truth for published versions; the linked docs hold the detailed evidence.
 - Preview.12 and preview.13 passed the built-app browser smoke during packaging in an
   isolated macOS VM. The installed preview.12 to preview.13 update passed on a clean macOS VM
   ([2026-12-13 run](update-verification.md#recorded-run-2026-12-13-preview12-to-preview13)).
-- Preview.14 to preview.18 passed the headless built-app smoke during packaging on
+- Preview.14 to preview.19 passed the headless built-app smoke during packaging on
   the maintainer's Mac. No native browser GUI test run or installed update is recorded for them.
 - **Known issue in preview.12 and preview.13:** an automatic installation can stop with
   "Chromium singleton ownership is present" if it starts as the browser quits; choose
@@ -143,19 +153,13 @@ A Homebrew cask is planned but not available yet; install from Releases.
 
 ## Current source
 
-The default branch is versioned **0.1.0-preview.18, build 18**
+The default branch is versioned **0.1.0-preview.19, build 19**
 ([`chromium/manifest.json`](../chromium/manifest.json)), the same as the newest preview.
 It pins Chromium **160.0.8195.45**
 ([record](build-macos.md#move-to-1600819545)).
 
-New since preview.18:
-
-- The vault [fills one-time codes](vault.md#one-time-codes-on-websites) into the pages of the item's exact address.
-- Incognito windows can [fill from the vault](vault.md#in-incognito) if you turn that on. They never save to it.
-- The vault's recovery key can be [split into parts](vault.md#a-recovery-key-in-parts): any 2 of 3, or any 3 of 5.
-
 The unpackaged build of the current source passed the headless browser smoke on the maintainer's Mac on
-27 December 2026, and unlocking the vault with Touch ID was checked by hand. What was not run is
+30 December 2026, and unlocking the vault with Touch ID was checked by hand. What was not run is
 listed under [tests not run](#tests-not-run).
 Developers can opt in to a loopback [compile cache](compile-cache.md). Speech, PDF OCR and
 [Web Push](web-push-self-hosting.md#browser-lifecycle-coverage) lifecycle coverage passes in an
@@ -174,7 +178,10 @@ Open for the current source:
 - A changed privacy setting reaching the audit log of an installed app. Both halves have tests; test
   browsers never write to the real log.
 - A SOCKS5 or HTTPS proxy, and a proxy that asks for a password. The smoke uses an HTTP proxy.
-- Stainless Search with a real Tor and a real onion address. The smoke uses a synthetic SOCKS server.
+- Stainless Search with a SearXNG instance at a real onion address, and through Tor with a certificate that the user added.
+  The smoke uses a synthetic SOCKS server. Tried by hand on 2026-12-30: Wikipedia through the real Tor network, an onion
+  address that is not SearXNG, and [stainless-searxng](https://github.com/stainless-browser/stainless-searxng) on the same Mac
+  with its Tor route, also with Tor stopped.
 - The VPN's sign in the toolbar of a real window. Tests cover when it shows and what it says.
 - The [VPN](vpn.md) with a real provider, a change of network, sleep, and in real windows. The program was tried by hand with
   the [WireGuard server from the docs](vpn-server.md), in Docker on the same Mac, also with a restart of the server. The smoke
