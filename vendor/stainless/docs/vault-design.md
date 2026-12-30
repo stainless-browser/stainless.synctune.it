@@ -83,6 +83,11 @@ network service cannot get it.
 | `Import(items, write)` | What is new, already there or refused; ciphertext if it is written |
 | `List()` | Titles, user names and sites, without secrets |
 | `Put(item)`, `Remove(item)`, `ReplaceSlots(…)` | Ciphertext to write |
+| `StartSharing()`, `LoadSharing(row)` | Ciphertext to write; whether the row could be read. For sync |
+| `AskForKeys()`, `StopSharing()`, `AcceptKeys(keys)` | Ciphertext to write. For sync |
+| `CheckSharing(vaults, keys)`, `LetVaultIn(vault)` | Public keys and wrapped keys for sync, and which vaults wait. For sync |
+| `DescribeSynced(items)`, `AddSynced(item)` | What the lists show of other versions and deleted items; ciphertext to write. For sync |
+| `StartMerge(items)`, `FinishMerge(stamps, keep)` | Ciphertext for sync, and which items to remove or cannot move; ciphertext to write. For sync |
 | `FindPasswords(origin)`, `GetHandle(item, field, action)` | Handles |
 | `Use(handle, action, origin)` | Only what the action needs |
 | `ImportFile(file, passphrase, write)` | What is in a CSV, CXF or exported file, without secrets, and ciphertext to write |
@@ -167,6 +172,32 @@ index of all items and their versions.
   vault exists, the number of items, rough sizes (padded to 256 bytes) and when the file changed.
 - The index finds removed, swapped or older rows. An older copy of the **whole** file is valid and is **not**
   detected.
+- A vault that shares its items through [sync](sync-design.md#the-vault) has one more row, in a table of its own: its
+  secret for that, the shared keys, and which change of each item it merged last. It is sealed with another key from the
+  vault key. An older version of Stainless leaves the table alone. If that version makes a new vault key, the row cannot
+  be read any more, and the vault works without sharing until another one lets it in again.
+- `VaultBridge` in the browser process merges an open vault with sync, a second after one of them changes. It only sees
+  ciphertext. Sync saves first and the vault's file second, so a merge can stop anywhere. If others deleted more than 50
+  items, or more than a quarter and at least 10, it waits for the user's answer.
+- A vault gets the shared keys from another one, after the user agreed on both devices. The worker compares what sync has
+  about all vaults with its own, and says what to write and which vaults wait. The browser only moves the bytes.
+- Starting to share, letting a vault in and accepting the device that let this one in each ask for Touch ID or the
+  password. Turning it off does not, and the next merge deletes what sync has about this vault. A copy of the vault on
+  another Mac, for example from a backup, keeps its own.
+- The row also lists the vaults that may have the last shared key. If one of them leaves, its device is removed, or this
+  vault's recovery key is replaced, the worker makes the next key. It is in this file before others get it.
+- Two Macs can have copies of one vault, for example from a backup. For sync they are one vault, with the recovery key
+  that was replaced last on either Mac. Only that one brings the synced items back. The file on the other Mac still opens
+  with its own.
+- If all other devices are lost, a waiting vault takes the shared keys with the recovery key of any vault that shared
+  before. The page offers that only when no other device is in the group, because a device of the group could write keys
+  of its own for a lost vault. The next check finds that the lost vaults are gone, and makes a new key.
+- Other versions of an item and deleted items are only in sync's file, encrypted with the shared key. The vault's page
+  lists them while the vault is open: titles, user names and which fields differ, but no secrets. Choosing one version
+  leaves a third one listed. **Keep both** saves the other version in the vault before sync forgets it.
+- **Known gaps:** if two vaults turn sharing on for the first time at the same moment, each has a key of its own, and one
+  of them has to turn it off and on again. A copy of a vault that turns it off and on again gets a key pair of its own.
+  It and the other copy then write their record again and again while both are open.
 - An unknown format or a damaged header is refused, never repaired or reset. A damaged item is reported and
   the others stay usable.
 - Backups and update snapshots copy the file as it is. On another Mac the enclave slot does not work,
@@ -275,8 +306,8 @@ N = 2^20 are refused.
   records no use of an item, because that would reveal browsing. Never a site, title or value.
 - **Breach checks:** the existing opt-in check can also run on unlocked items, and sends the same five characters
   of a hash. The browser process loads the lists, and the worker compares them.
-- **Sync (#12):** would copy the encrypted items. The format is ready for it: random IDs, versions and no
-  plaintext. No code for it now.
+- **Sync (#12):** each Mac keeps its own vault and keys. Items are encrypted with a separate shared key that only the
+  vaults you let in have. The [sync design](sync-design.md#the-vault) describes it. Not in the source yet.
 - **Agents (#21):** will get handles with a purpose, an origin and an expiry. `reveal`, `copy` and `export` do not
   exist on their interface. A value that is filled into a page can be read by whoever controls that page, so
   an agent must not be able to read a page that the vault filled for it. That rule belongs to #21 and is a

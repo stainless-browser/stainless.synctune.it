@@ -32,7 +32,7 @@ sources**. The same list stays available under **Sources and privacy**.
 | --- | --- | --- | --- | --- | --- |
 | Wikipedia | On | `<language>.wikipedia.org` (Wikimedia Foundation) | MediaWiki Action API, `action=query&list=search`, 10 results | Each result names Wikipedia and links to the article; text is CC BY-SA 4.0. Follows the [API etiquette](https://www.mediawiki.org/wiki/API:Etiquette): one request per submitted query, an `Api-User-Agent` header naming the client | None |
 | Wiktionary | Off | `<language>.wiktionary.org` (Wikimedia Foundation) | Same API | Same | None |
-| Your SearXNG instance | On, but unused until you enter an address | The instance you entered, and whichever engines its operator enabled | [SearXNG Search API](https://docs.searxng.org/dev/search_api.html), `GET /search?q=...&format=json` | Each result names the instance and the engines it reported | Yours to run |
+| Your SearXNG instance | On, but unused until you enter an address | The instance you entered, and whichever engines its operator enabled | [SearXNG Search API](https://docs.searxng.org/dev/search_api.html), `GET /search?q=...&format=json`, with the [options](#what-to-ask-the-instance-for) you set | Each result names the instance and the engines it reported | Yours to run |
 
 Access methods were checked against the linked official pages on 2026-12-11. The language is a
 Wikimedia language code such as `en` or `it`. A SearXNG address must be `https://`, or
@@ -44,6 +44,74 @@ Adding a source means adding an adapter in
 `chrome/browser/stainless_search/adapters.cc` (request address, response parser) and an entry
 in `search_prefs.cc`. No source is added without a row in the table above.
 
+## Set up SearXNG
+
+1. Run an instance, or use one you trust. [searxng-gluetun](https://github.com/stainless-browser/searxng-gluetun)
+   runs one on your Mac with Docker, with JSON on. Its searches leave only through Tor or your own VPN, and fail if that
+   connection drops.
+2. Open `stainless://search`, then **Sources and privacy**, and enter the address. For searxng-gluetun it is
+   `http://127.0.0.1:21010`.
+3. Choose **Test the instance**, then **Save**.
+4. Turn off Wikipedia and Wiktionary if they should not see your address: Stainless asks them directly.
+
+If the profile uses a proxy, let `127.0.0.1` skip it.
+
+**Test the instance** asks for `/config` and then for `/search?format=json` without a query, which SearXNG refuses with
+HTTP 400 if JSON is on and with 403 if it is off. So no search is sent, to nobody. It names what is wrong: nothing answers,
+no answer in time, the profile's proxy or Tor, the certificate, a redirect, a sign-in, too many requests, not a SearXNG
+instance, or JSON is off.
+
+### What to ask the instance for
+
+Under **What to ask the instance for** you can set the language, safe search, categories, and the only engines to use.
+What you leave empty is not sent, and the instance decides. SearXNG ignores names it does not know and may then use all
+its engines, so the test lists them. If you set categories and engines, SearXNG uses the engines of both.
+
+**Add the instance as a search engine** adds *SearXNG* with the keyword `searxng` to the search engines, with the saved
+address and these options. It opens the instance's own page, so the instance does not need JSON for it. To search there
+from the address bar, make it the default in Settings. Choose the button again after a change.
+
+### What SearXNG hides
+
+Search engines get no cookies, sign-ins or browser fingerprint from you, but always the full query. Whether they see your
+address depends on where the instance runs:
+
+| Instance | Address the engines see | Who shares it |
+| --- | --- | --- |
+| On your Mac or at home | Yours | Your household |
+| At home, through a VPN | The VPN's | Its other customers on that server |
+| At home, through Tor | A Tor exit | Other Tor users |
+| On your own server | The server's | Nobody else, if only you search there |
+| A busy shared one | The instance's | Its other users, but whoever runs it can read your searches |
+
+The page reminds you of this if the instance is on this Mac or in your network. None of this is anonymity: a query can
+identify you.
+
+### Search through Tor
+
+Off by default. Under **Search through Tor**, enter the SOCKS address of a Tor that already runs: `127.0.0.1:9150` while
+Tor Browser is open, or usually `127.0.0.1:9050` for a Tor of its own. Then save.
+
+| Connection | With Tor on |
+| --- | --- |
+| Stainless to Wikipedia, Wiktionary or an instance elsewhere | Through Tor: they see a Tor exit instead of your address, and still the query |
+| Stainless to an instance on your Mac or in your network | Direct, as Tor cannot reach it |
+| Your own instance to the search engines | Not covered. Use Tor in the instance, as searxng-gluetun does |
+| Results and pages that you open | Not covered: they use the profile's normal connection |
+
+- **If Tor does not run or cannot reach a source, that source fails.** Stainless never asks it another way, also not when
+  Tor stops during a search.
+- Tor looks up the names, not your Mac. These searches share no connection, cache or cookie with your pages, and do not
+  use the profile's proxy. The profile's [firewall](firewall.md) still applies.
+- `.onion` instances work, also with `http://`, and only with Tor.
+- The page has no links to the sources' own results then, and the instance cannot be added as a search engine, because
+  both would open without Tor.
+- Sources may refuse Tor exits or ask them for a CAPTCHA. Each has 30 seconds to answer instead of 8.
+- The connection to the SOCKS address is not encrypted, so use a Tor on your own Mac or network.
+
+Stainless is not Tor Browser: it sends its ordinary user agent and language, and a query can identify you. It brings no
+Tor of its own yet ([#14](https://github.com/stainless-browser/stainless/issues/14)).
+
 ## What each source receives
 
 One `GET` request per enabled source per submitted query. Nothing is sent while you type.
@@ -51,11 +119,11 @@ One `GET` request per enabled source per submitted query. Nothing is sent while 
 | Sent | Not sent |
 | --- | --- |
 | The query text and the fixed options shown above | Cookies and stored sign-ins (the request omits credentials) |
-| Your network address, as with any connection | A referrer |
+| Your network address, or a [Tor](#search-through-tor) exit | A referrer |
 | The browser's ordinary `User-Agent` and `Accept-Language` headers | History, open tabs, other profiles' data, or any identifier made for search |
 | `Accept: application/json`; `Api-User-Agent` for Wikimedia | The query to any address a source redirects to: redirects are refused |
 
-Requests use the profile's network settings, including a configured proxy. Responses are not
+Requests use the profile's network settings, including a configured proxy, unless you turn on Tor. Responses are not
 written to the HTTP cache. Stainless keeps no query log; the results page is an internal page
 and is not written to browsing history. A query can itself identify you, so this is data
 minimization, not anonymity.
@@ -65,12 +133,12 @@ minimization, not anonymity.
 DuckDuckGo proxies partner requests through its own servers. A local aggregator cannot do
 that without a proxy, and Stainless does not operate one.
 
-| Technique | Local Stainless Search | With your own SearXNG instance | With Tor ([#14](https://github.com/stainless-browser/stainless/issues/14), not implemented) |
+| Technique | Local Stainless Search | With your own SearXNG instance | With [Tor](#search-through-tor) |
 | --- | --- | --- | --- |
-| Source sees the proxy, not you | No: each source sees your address | Engines see the instance; the instance operator sees you | Sources would see an exit relay |
-| No unique identifiers passed | Yes for cookies, sign-ins and referrer; the address remains | Same toward the instance | Not available yet |
-| Only generic browser information | The ordinary user agent and language headers are sent | The instance chooses what it forwards | Not available yet |
-| Random nearby location | No location is sent at all | No location is sent by Stainless | Not available yet |
+| Source sees the proxy, not you | No: each source sees your address | Only if the instance has [another address](#what-searxng-hides) than you; its operator sees you | Yes: they see an exit relay |
+| No unique identifiers passed | Yes for cookies, sign-ins and referrer; the address remains | Same toward the instance | Yes; no address either |
+| Only generic browser information | The ordinary user agent and language headers are sent | The instance chooses what it forwards | The ordinary user agent and language headers are sent |
+| Random nearby location | No location is sent at all | No location is sent by Stainless | The location is that of the exit relay |
 
 ## Merging and ranking
 
@@ -138,7 +206,10 @@ make up for one.
 | Nothing was sent | No source is on and set up, or the source list is not confirmed yet |
 | Search stopped | You pressed Stop; running requests were cancelled |
 
-Per-source reasons: no answer in 8 seconds, rate limit (HTTP 429 or the API's `ratelimited`
+A SearXNG instance names the engines that did not answer it, and the page lists them. If it found nothing and some engines
+did not answer, that counts as a failure, not as no results.
+
+Per-source reasons: no answer in 8 seconds (30 through Tor), Tor not running or not reaching the source, rate limit (HTTP 429 or the API's `ratelimited`
 error), refusal (HTTP 401, 403, 407, 451 or a denied API error), refused redirect, other HTTP
 error, network failure, and an unreadable response. A CAPTCHA or other challenge page is not
 JSON, so it is reported as unreadable or refused; Stainless does not try to pass it.
@@ -181,7 +252,8 @@ with it; there is no separate compatibility surface.
 ## Stored settings
 
 Profile preferences: `stainless.search.sources`, `stainless.search.wiki_language`,
-`stainless.search.searxng_url`, `stainless.search.sources_reviewed` and
+`stainless.search.searxng_url`, `stainless.search.searxng_options`, `stainless.search.tor`,
+`stainless.search.sources_reviewed` and
 `stainless.search.engine_installed`. They are not part of
 [settings transfer](settings-transfer.md).
 
@@ -194,13 +266,16 @@ use synthetic data only and contact no real source.
 - `stainless_privacy_unittests --gtest_filter='StainlessSearch*'`: cleanup, deduplication,
   ranking, both adapters, settings validation, request contents, failures, redirects,
   timeout, size limit and cancellation.
+- The headless smoke tests three addresses of a synthetic instance and searches there, with Wikipedia off.
+  With a synthetic SOCKS server it searches an onion address, stops the server, and checks that both sources fail and that
+  the browser looked up neither name itself.
 - `stainless_command_palette_tests --gtest_filter='StainlessSearchBrowserTest.*'`, in an
   [isolated VM](build-macos.md#native-macos-gui-test-isolation): the confirmation gate, request headers and
   absence of cookies seen by local test servers, disabled and unconfigured sources, every
   failure state, Stop, settings validation, the address bar flow and the summary evidence.
   All 8 pass, and the complete `Stainless*` suite passes with them (166 tests).
 
-All 23 unit tests pass.
+All 23 unit tests passed then.
 
 ### Live check
 
