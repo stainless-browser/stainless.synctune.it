@@ -27,12 +27,13 @@ from which preview a newer feature is available.
 | [Profiles, modes and recovery](profile-isolation.md) | Managed Standard/Incognito profiles, memory-only Guest, per-root Safe Storage keys, manual and automatic startup Safe Mode, backups, encrypted backup files and update recovery |
 | [Spaces](spaces.md) | Named windows of a profile that you can switch between and reopen |
 | [Session restore](session-restore.md) | Loading restored tabs only when selected, and reviewing the previous session in Safe Mode |
-| [New tab dashboard](new-tab-dashboard.md) | Optional local page with recently closed tabs, bookmarks, downloads and privacy settings |
+| [New tab page](new-tab-dashboard.md) | Local page with quick searches, shortcuts and optional sections |
 | [First-run setup](first-run-setup.md) | Optional, account-free setup for search, privacy, default browser and import |
 | [Site compatibility](site-compatibility.md) | The Stainless user agent and expiring per-site Google Chrome identity overrides |
 | [Saved-history privacy](history-privacy.md) | How saved history stays local |
 | [Internal addresses](internal-urls.md) | `stainless://` pages and compatibility |
 | [Stainless Search](search-aggregator.md) | Optional search page that merges results from sources you choose, sent straight from your Mac (*experimental*) |
+| [Clean search results](clean-search.md) | Google, DuckDuckGo, Bing and Ecosia without ads, AI answers, suggestions and tracking links |
 | [Resource overview](resource-overview.md) | Tab and process resources with safe hibernate, wake, end-process, pause and resume controls, automatic tab sleep and an opt-in background tab memory limit |
 | [Resource benchmark](benchmarks.md) | Memory, CPU and page-load comparison with Google Chrome on the same tabs, with the harness to reproduce it |
 | [Settings transfer](settings-transfer.md) | Exporting and importing an allowlist of settings with a preview |
@@ -57,6 +58,7 @@ from which preview a newer feature is available.
 | [Architecture and threat model](architecture-threat-model.md) | Versioned map of processes, IPC, keys and data stores; threats with mitigations, tests and residual risks |
 | [Vault checklist](vault-checklist.md) | What a person checks in real windows, about 20 minutes |
 | [Sync design](sync-design.md) | Reviewed design of encrypted sync between your own devices through a server you run. In the app as an experiment |
+| [Tor design](tor-design.md) | Reviewed design of a profile that browses through Tor and hides who you are. Nothing is built |
 | [VPN design](vpn-design.md) | Design for connecting a profile to your own VPN |
 | [Sync protocol](sync-protocol.md) | The bytes of members, keys, batches and snapshots, for other clients and servers |
 | [Sync server](sync-server.md) | Run your own server with Docker Compose. Experimental |
