@@ -1,6 +1,6 @@
 # Session restore
 
-*From preview.11.* Two additions to Chromium's session restore, part of
+*From preview.11.* Additions to Chromium's session restore, part of
 [#8](https://github.com/stainless-browser/stainless/issues/8).
 
 ## Load restored tabs only when you select them
@@ -20,6 +20,26 @@ first tab loads until you select another, so a tab that caused the failed startu
 load on its own. It does not affect **Reopen closed tab**, and it can be moved between
 profiles with [settings transfer](settings-transfer.md).
 
+## What you typed into forms
+
+*From preview.20.* Chromium saves what you typed into a page with its tab, so that it is still
+there after a restart. It leaves out password fields and fields for which the page turns
+autocomplete off. Stainless also leaves out:
+
+- fields that the page marks as a card number, a card's security code, a one-time code or a
+  password
+- a password field that the page is showing as text
+
+You have to type those again. A secret in a field that the page does not mark is still saved.
+
+The saved tabs are [encrypted](profile-isolation.md#bookmarks-and-tabs).
+
+## Pictures of tabs
+
+The pictures shown when the pointer rests on a tab stay in memory. Stainless on the Mac writes
+no pictures of pages to the disk, apart from site icons and the background you choose for the
+[new tab page](new-tab-dashboard.md#background).
+
 ## Review the previous session in Safe Mode
 
 [Safe Mode](profile-isolation.md#managed-startup-safe-mode), whether opened explicitly or
@@ -28,8 +48,8 @@ does not restore the previous session but keeps its files. **History > Review Pr
 Session...** (also in the three-dot menu) appears only in Safe Mode, in normal windows of a
 regular profile. The Safe Mode notice points to it.
 
-1. The review reads the newest complete session file in the profile's `Sessions` folder off
-   the main thread. It opens no file for writing and moves or deletes nothing: Chromium's own
+1. The review reads the newest complete session file in the profile's `Sessions_Encrypted` folder off
+   the main thread, or in `Sessions` if only an earlier version saved one. It opens no file for writing and moves or deletes nothing: Chromium's own
    session reader would delete older session files on startup, so the review uses a read-only
    path instead.
 2. It lists each normal window of that session and its tabs by title, with the address in

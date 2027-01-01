@@ -13,8 +13,9 @@ refuses others such as `stainless://flags`. Preview.18 opens the vault only at `
 
 These are pages of Stainless itself: `stainless://search` ([Stainless Search](search-aggregator.md)),
 `stainless://vault` ([vault](vault.md)), `stainless://sync` ([sync](sync-server.md)),
-`stainless://vpn` ([VPN](vpn.md)) and `stainless://whats-new`
-([release notes](install-macos.md#whats-new)). The others come with Chromium. An address does not turn
+`stainless://vpn` ([VPN](vpn.md)), `stainless://whats-new`
+([release notes](install-macos.md#whats-new)) and, only in a Relay profile, `stainless://relay`
+([its settings](relay-profile.md#changing-the-settings)). The others come with Chromium. An address does not turn
 on a page that is off.
 
 Commands work too when you type them: `stainless://restart`, `stainless://quit` and the
@@ -144,11 +145,14 @@ the [release gates](phase-one.md#release-evidence) remain open.
 
 ## Look of the pages
 
-`stainless://search`, `stainless://vault`, `stainless://sync`, `stainless://vpn` and `stainless://whats-new` share one
-stylesheet, `chrome/browser/stainless_pages/page_style.cc`: the website's colors for light and dark, system fonts, and the brushed
-steel and teal edge of the logo. A new page links `stainless.css` first and adds only what is special to it.
+`stainless://search`, `stainless://vault`, `stainless://sync`, `stainless://vpn`, `stainless://relay` and `stainless://whats-new` share one
+stylesheet, `chrome/browser/stainless_pages/page_style.cc`: one sheet of glass over the steel and teal ribbons of the logo.
+`AddPageSource` serves it as `stainless.css`. A new page links that first and adds only what is special to it.
 
+- The pages are dark by default. **Settings > Appearance > Look of Stainless pages** changes that for one profile to Light or
+  Same as the browser. An open page changes when it is loaded again. Websites are not affected.
+- With Reduce transparency or Increase contrast in macOS, the sheet is solid.
 - The main action is teal: a form's submit button, or `class="main"`. Everything else is plain, and `class="danger"` marks
   what deletes or removes something.
 - `class="question"` frames something that waits for an answer, `class="key"` a key or code to copy.
-- Text meets WCAG AA contrast in both color schemes. Check that again if you change a color.
+- Text meets WCAG AA contrast in both looks, over every part of the background. Check that again if you change a color.

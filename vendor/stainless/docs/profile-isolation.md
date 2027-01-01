@@ -13,7 +13,7 @@ Phase 2's protected-data isolation gate.
 **Separate roots and browser processes are not whole-profile encryption or an OS security
 boundary between same-user browser processes.** History, bookmarks, preferences, sessions and
 backups remain ordinary Chromium data. The current trusted browser/maintenance processes can
-read those files. A metadata-only registry is not a sandboxed metadata-only coordinator.
+read those files. The part that lists and creates managed profiles [cannot](#listing-profiles-without-reading-them).
 
 ## Versioned ownership
 
@@ -210,6 +210,49 @@ can do this up to eight times.
 - Browsers up to preview.14 refuse to start a root that moved, because they cannot read its new
   values. The updater's rollback restores the root from before the update, with its old record.
 
+### Bookmarks and tabs
+
+*From preview.20* (`0180-encrypt-tabs-and-bookmarks-only.patch`). Chromium encrypts the bookmarks, the
+open tabs and the recently closed tabs with the same key, but for safety it also writes a copy of each in plain
+text. Stainless writes only the encrypted files.
+
+- The first start reads the encrypted file. If that works, the old plain copy is deleted. If there is no
+  encrypted file yet, it is made from the plain one, which the next start deletes.
+- Without the key, nothing can be read or saved, and nothing is deleted. The files are used again once the
+  key is back. Bookmarks written with a key that is lost for good stay beside the new file, with a name that ends in
+  `.unreadable`.
+- `EncryptedBookmarks2` and `Sessions_Encrypted` in the Chromium profile's folder have the data. Copies of
+  the folder, such as Time Machine backups, need the key from the Keychain too.
+
+### History
+
+*From preview.20* (`0181-encrypt-history.patch`). The history, the icons of sites, the most visited sites and the
+address bar's shortcuts are encrypted. Chromium keeps them in plain text.
+
+- **Files:** `Encrypted History`, `Encrypted Favicons`, `Encrypted Top Sites` and `Encrypted Shortcuts` in the
+  Chromium profile's folder. Each has a random 256-bit key of its own in a file that ends in `-key`, encrypted with the
+  profile's Keychain key. A new Keychain key only rewrites the small key files.
+- **Method:** the database is encrypted with AES-256-XTS in sectors of 512 bytes, like a disk. SQLite's rollback journal
+  uses AES-256-CTR with a new random nonce each time. SQLite keeps other temporary data in memory: the file layer
+  refuses to open any other file. The copy that SQLite makes to repair a damaged database is encrypted too.
+- **The first start** encrypts what is there, reads it back, compares it and then deletes the plain file. If that
+  fails, the plain file stays, the profile runs without a saved history until the next start, and the log says why.
+- **An older browser** starts a new plain history. The next start of a newer one keeps it, encrypted, as
+  `Encrypted History.older`, and goes on with its own.
+- **Without the key,** the history can't be read or saved, and nothing is deleted. If the key is lost for good, the files
+  stay with names that end in `.unreadable` and a new history starts.
+- **Clearing the history** for all time also deletes the files that end in `.older` and `.unreadable`. It works without
+  the key too. Clearing a shorter time leaves them.
+
+What this does not do:
+
+- Someone who can change the files can damage them or put an older copy back unnoticed. The size of the files and which
+  parts change are visible too.
+- A program of the same user may still get the key from the Keychain or ask the running browser.
+- A deleted plain file can stay on an SSD, in a Time Machine backup or in an APFS snapshot. FileVault covers those.
+- Settings, form entries, the addresses of site permissions, network prediction data, site data such as local storage,
+  and the browser's cache are still plain. They can show which sites were visited.
+
 ## Managed browsing modes
 
 `profiles modes` reports the policy matrix without opening a registry or reading browsing
@@ -221,10 +264,10 @@ launcher, not a settings mock or a replacement shell. Mode selection is immutabl
 | Standard | The selected managed root and its existing local identity/passwords | Chromium's history preferences and user-controlled extensions | Ordinary direct networking; user-directed files persist |
 | Managed Incognito | A new, owner-only temporary root/cache for each launch; no copied cookies, passwords, bookmarks, preferences or other profile files | Forced Chromium Incognito; no browsing history; extensions and password saving disabled | Ordinary direct networking, not anonymity; downloaded files persist outside the temporary root |
 | Guest | A separate, fresh root and cache on a hidden RAM disk; no managed profile, registry entry or copied data. Ejected on exit | Forced Chromium Incognito; no browsing history; extensions and password saving disabled | Ordinary direct networking, not anonymity. Downloads, Save Page As, Save as PDF and File System Access writes are blocked |
+| [Relay](relay-profile.md) (experimental) | A fresh root and cache on a hidden RAM disk, like Guest. Only the folder of Tor stays on disk | Forced Chromium Incognito; no browsing history; extensions and password saving disabled | Only through the helper that connects to Tor ([design](tor-design.md#no-way-around-it)). Downloads and links to other apps ask each time. Save Page As, Save as PDF and File System Access writes are blocked |
 | Privacy Container | Unavailable: verified storage/network partitioning and privacy enforcement are missing | Unavailable | Unavailable |
 | Developer | Unavailable: workspace trust and scoped developer capabilities are missing | Unavailable | Unavailable |
 | Agent Sandbox | Unavailable: disposable isolation, approvals and resource ceilings are missing | Unavailable | Unavailable |
-| Tor Proxy / Hardened Onion | Unavailable: verified routing, leak prevention and failure isolation are missing | Unavailable | Unavailable |
 
 `StainlessModePolicyMatrixBrowserTest` launches the browser with each available mode's
 production switches and checks every row against the browser: off-the-record windows and
@@ -237,8 +280,8 @@ Managed Incognito and Guest also use [stricter encryption rules](connection-deta
 a question before every unencrypted site, and no way past a certificate error. In Standard your
 settings decide.
 
-AI and agents are unavailable in every mode. Only Standard has the [vault](vault.md). Standard inherits Chromium's
-ordinary behavior; this does not implement #7's future tracker-blocking/partitioning guarantees.
+AI and agents are unavailable in every mode. Only Standard has the [vault](vault.md). Every mode keeps
+[third parties on different websites apart](#third-parties-on-websites).
 Chromium's own Guest stays unavailable in the browser's native picker and through `--guest`;
 the managed [memory-only Guest](#memory-only-guest) replaces it.
 
@@ -266,7 +309,43 @@ username/password credentials. No live tab, referrer, form state, cookies, crede
 or artifacts are read or copied. Repeating the operation creates a fresh private session.
 URLs can themselves contain sensitive query/fragment values; review them before transferring.
 A Standard destination still uses **its own** existing identity; close it first if already
-owned. No in-place tab conversion is provided.
+owned. A tab never changes its mode in place.
+
+### Moving a tab to or from Incognito
+
+The menu of a tab has **Move to Incognito**, and **Move to Normal Window** in Incognito. The address opens there in a new tab,
+and the old tab closes. With several tabs selected, all of them move.
+
+- **Only the address goes along**, without a user name or password in it. Cookies, sign-ins, form contents, the page it came
+  from, and Back and Forward stay behind. An address can itself contain something private.
+- If the page asks "Leave site?" and you stay, you have both tabs.
+- What the normal window already saved, such as the visit in the history, stays saved. A tab that moved to Incognito is
+  not in the list of closed tabs.
+- Only websites can move. The command is missing if only one of the two modes is allowed, as with
+  [Always use Incognito](#always-use-incognito), managed Incognito, Guest and Relay.
+
+### Third parties on websites
+
+A website often loads parts from another one, such as an ad, a video or a "Like" button. In every mode, what such a third
+party keeps or measures on one website is not there on the next:
+
+| What | How |
+| --- | --- |
+| Cookies | Third-party cookies are blocked. A third party that asks for a separate cookie for each website (`Partitioned`) gets that |
+| Storage, such as `localStorage` and service workers | Separate for each website, as in Chromium |
+| Cache, also of compiled scripts | Separate for each website. Chromium shares it by default |
+| Connections, TLS sessions and what is known of servers | Separate for each website. Chromium shares them by default |
+
+The smoke run checks this in a real browser: cookies, cache and connections of a third party are used again on the same
+website and not on another one.
+
+- Some websites need third-party cookies, mostly embedded sign-ins, comments and players. The icon in the address bar allows
+  them for one website. **Settings > Privacy and security > Third-party cookies** allows them everywhere outside
+  Incognito.
+- A profile where you made a choice before keeps it.
+- Pages can load a little slower the first time, because nothing is shared with other websites.
+- This does not hide your address or your browser's traits, and it does not block trackers. The
+  [ad and tracker blocker](ad-tracker-blocking.md) does that.
 
 ## Memory-only Guest
 
@@ -313,6 +392,36 @@ it can share that root's preferences, bookmarks and explicitly allowed extension
 facilities. It is not the fresh-root managed launch described here. Neither path is an
 OS-enforced boundary against a malicious same-user process.
 
+### Always use Incognito
+
+**Settings > Privacy and security > Always use Incognito** makes a profile open websites only in Incognito, so nobody
+browses in a normal window by mistake. It is off by default and each profile has its own choice.
+
+While it is on, every way to open a page leads to an Incognito window: starting the app, the Dock, new windows and tabs,
+links from other apps, files, bookmarks, web apps, the command palette, shortcuts, the command line and the restart after an
+update. Settings, history, extensions, the vault, sync and the VPN page can't be shown in Incognito. They open in a normal window
+that shows only such pages. A website that is opened there moves to Incognito.
+
+| Forgotten when the last Incognito window closes | Kept |
+| --- | --- |
+| History, cookies, sign-ins, site data, open tabs | Bookmarks and settings |
+| Permissions given to sites | Downloaded files |
+| What was typed into forms | Vault items. The vault fills in Incognito only [if you turned that on](vault.md#in-incognito), and never saves there |
+
+- All Incognito windows of a profile share their cookies and sign-ins, so these last until the **last** of them closes.
+- Open tabs do not come back after quitting, a crash or an update. The update notice says so before a restart.
+- Turning it on asks before it closes normal windows with websites. It then offers to delete what the profile already
+  has. Nothing is deleted without a choice.
+- Extensions work only if you allowed them in Incognito.
+- It is turned off in the same place, without a restart.
+- Websites, the network and the internet provider still see your address. This is not anonymity, and it is not a lock: anyone who
+  uses this Mac account can turn it off.
+- If the settings of the profile are lost, Stainless still opens Incognito and says why.
+
+It uses the preference behind Chromium's `IncognitoModeAvailability` policy. If an administrator sets that policy, the policy
+decides and the setting is locked. Managed Incognito, Guest and other profiles are unchanged. It is separate from
+managed Incognito, which starts empty each time and has none of your bookmarks or settings.
+
 The current [keyboard shortcut editor](build-macos.md#profile-keyboard-shortcuts) uses an
 unsynced Chromium **profile preference**, not this outer managed-identity registry.
 Normal-profile changes persist locally. Inherited Incognito initially reads the same
@@ -338,6 +447,8 @@ or an automatic switch of the app's default identity. Older published helpers do
   Downloads still persist; crash/power-loss cleanup is not guaranteed.
 - **Open Guest** needs no selected profile. It starts a [memory-only Guest](#memory-only-guest)
   on a hidden RAM disk with downloads blocked, and erases it when the browser closes.
+- **Open Relay** shows a notice, then starts a memory-only profile that uses the Tor network. See
+  [Relay profile](relay-profile.md).
 - **Open Safe Mode** temporarily opens the selected Standard identity without risky startup
   facilities. See [startup restrictions and the normal-return route](#managed-startup-safe-mode).
 - Tab/Shift-Tab navigate native controls; the picker uses native arrow-key selection. Return
@@ -379,13 +490,30 @@ capabilities are packaged in its `Info.plist`. Package assets include this guide
 
 Native launch authority is a **separate local operator command**, not an extension of the
 metadata endpoint: `profile-launch` accepts one bounded protocol-1 JSON request containing
-only `profile_id`, `mode` (`standard`, `incognito` or `guest`) and an optional `safe_mode`
-boolean (default `false`, Standard only). `guest` must omit `profile_id`; the other modes
+only `profile_id`, `mode` (`standard`, `incognito`, `guest` or `relay`) and an optional `safe_mode`
+boolean (default `false`, Standard only). `guest` and `relay` must omit `profile_id`; the other modes
 require it. The app path is bound by the native
 helper to its containing app; the Rust invocation verifies its own bundled executable while
 holding the installation lock. No renderer supplies an app/data/cache path, URL, browser
 argument, PID or secret handle. This is trusted native authority, not an exposed IPC/network
-service, sandboxed metadata coordinator or protection from malicious same-user code.
+service or protection from malicious same-user code.
+
+### Listing profiles without reading them
+
+The chooser gets the names of the profiles from `stainless-update profile-metadata`, one process for each question. Before it
+opens the registry, that process gives up what it doesn't need, for good, with a macOS sandbox:
+
+| Request | What it can still do |
+| --- | --- |
+| List | In the user's folder, read the app, the registry, the locks and the updater's state. No other files there, no Keychain, no other programs, no network. |
+| Create | The same as before, but no network and nothing from the profiles and backups that exist. It adds an entry to the audit log, which needs the Keychain. |
+
+Neither can open the data or cache of a profile, a backup, what a failed update left, or the profile that Stainless uses
+without the chooser. If macOS refuses the sandbox, the request fails. Tests start each request in a process of its own and
+try all of that.
+
+Opening, backing up and restoring a profile need its files and are not limited this way. The browser of a profile and the
+menu bar helper are not either.
 
 ## Managed startup Safe Mode
 
@@ -550,8 +678,8 @@ is still outstanding. This explicit Chromium 158 experiment does not resolve the
 | Vault worker | Exists for the [vault](vault.md), one process per open vault. It must own per-profile key generation/unlock/rotation, minimize/zeroize key bytes and exclude them from dumps. Only session-bound, profile-scoped, purpose-limited, revocable handles may cross its authenticated IPC boundary; never raw keys. |
 | Future shell/coordinator | Must run with metadata-only authority and no decrypted-store/vault API or shared extension/storage process state. Separate sandboxed workers and versioned Mojo are required before claiming that enforcement. The local tool is not that service. |
 
-No encryption for a profile in use or encrypted database format is selected here.
-[Encrypted backup files](#encrypted-backup-files) protect only the copy. The future migration must explicitly identify plaintext legacy data,
+[Bookmarks and tabs](#bookmarks-and-tabs) and the [history](#history) of a profile in use are encrypted, the other stores are not.
+Their future migration must explicitly identify plaintext legacy data,
 create/verify encrypted stores and backups, define key-loss/rotation behavior, and test that
 the coordinator and other profiles cannot read plaintext. Existing OS administrators/kernel
 compromise are out of scope; malicious sites/extensions/tools/models and compromised same-user
@@ -650,11 +778,12 @@ check the files; `import` does. `import` always makes a new profile and never ch
 
 - **The passphrase** needs at least 12 characters and is only asked for in the dialog or terminal, never
   taken from arguments or the environment. Nobody can open the file without it, and there is no reset.
-- **Keychain keys:** cookies, passwords and cards saved in Chromium's own manager and Web Push state are
+- **Keychain keys:** cookies, passwords and cards saved in Chromium's own manager, bookmarks, tabs, history and Web Push state are
   encrypted with keys in the [login Keychain](#per-root-safe-storage-keys). The file includes those keys, so
   that everything works on another Mac too. macOS asks before the tool may read each key: answer **Allow**.
-  Add `without-keys` to leave them out. Then those values stay readable only on this Mac and user;
-  history, bookmarks, settings and sessions move in any case. The output says how many keys are in the file
+  Add `without-keys` to leave them out. Then those values stay readable only on this Mac and user, **including
+  the bookmarks, tabs and history**; settings move in any case. To keep bookmarks apart from the keys, export them
+  in the bookmark manager. The output says how many keys are in the file
   and how many are missing.
 - **Restoring keys:** a key that is already in the Keychain is not replaced. The key that older profiles share
   gets an item of its own, because the other Mac may have a shared one with another value. No program may

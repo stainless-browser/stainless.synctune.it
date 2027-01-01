@@ -38,7 +38,7 @@ truth for published versions; the linked docs hold the detailed evidence.
   - An [update notice](install-macos.md#restart-from-the-browser) on the app menu button that stays after the
     update bar is closed.
   - Estimated battery use and site storage in the [resource overview](resource-overview.md#metrics-and-attribution).
-  - An optional, local [dashboard](new-tab-dashboard.md) on new tabs.
+  - A local [new tab page](new-tab-dashboard.md) with quick searches.
   - [Stricter connection rules](connection-details.md#stricter-rules-in-private-modes) in managed Incognito and Guest.
   - One [list of what you allowed sites to do](permission-list.md).
   - Downloaded [programs, installers and scripts](risky-downloads.md) wait until you keep them, and the
@@ -161,6 +161,15 @@ It pins Chromium **160.0.8195.45**
 The unpackaged build of the current source passed the headless browser smoke on the maintainer's Mac on
 30 December 2026, and unlocking the vault with Touch ID was checked by hand. What was not run is
 listed under [tests not run](#tests-not-run).
+New since that preview:
+
+- One look for all Stainless pages, dark by default.
+- The [new tab page](new-tab-dashboard.md) with your choice of sites and background.
+- [Always use Incognito](profile-isolation.md#always-use-incognito) for a profile.
+- [Clean search results](clean-search.md) on Google, DuckDuckGo, Bing and Ecosia.
+- [Onion addresses](proxy-dns.md#onion-addresses) are refused before any DNS server, proxy or search engine learns the name.
+
+
 Developers can opt in to a loopback [compile cache](compile-cache.md). Speech, PDF OCR and
 [Web Push](web-push-self-hosting.md#browser-lifecycle-coverage) lifecycle coverage passes in an
 isolated VM, and browser tests enforce the
@@ -174,9 +183,15 @@ Tests that open windows do not run on the maintainer's desktop. They need a sepa
 Open for the current source:
 
 - The native browser tests for the network rate, the update notice, the battery and site storage columns,
-  the encryption rules of each mode and the spaces. They compile.
+  the encryption rules of each mode, the spaces, and Always use Incognito from the Dock, New Window, New Tab, a link from another
+  app, a second start, a bookmark and a web app. They compile. The smoke covers its other ways to open a page: links, redirects,
+  typed addresses, a file, a start with an address, a restart after a crash and lost settings.
+- The native browser tests for the address bar icon, list and original page of clean search results. They compile. The
+  rules for Google, DuckDuckGo and Ecosia on their real pages, which ask a test browser to prove that it is human.
 - A changed privacy setting reaching the audit log of an installed app. Both halves have tests; test
   browsers never write to the real log.
+- [Third parties kept apart](profile-isolation.md#managed-browsing-modes) on real websites with embedded sign-ins, and the icon
+  that allows them in the address bar of a real window. The smoke uses synthetic sites.
 - A SOCKS5 or HTTPS proxy, and a proxy that asks for a password. The smoke uses an HTTP proxy.
 - Stainless Search with a SearXNG instance at a real onion address, and through Tor with a certificate that the user added.
   The smoke uses a synthetic SOCKS server. Tried by hand on 2026-12-30: Wikipedia through the real Tor network, an onion
@@ -188,20 +203,46 @@ Open for the current source:
 - [`stainless://` addresses](internal-urls.md) in the address bar of a real window: suggestions, copying, link previews, and
   commands such as `stainless://restart`. The smoke opens the pages and compares the address that they get; browser tests cover the
   rest but open windows.
+- Moving a tab to Incognito and back from its menu. When it is offered has unit tests, and the native browser test for what goes along
+  compiles.
+- Running macros from the command palette. Reading and saving them is tested, and the native browser test compiles.
+- Vim keys with a real keyboard, other keyboard layouts, and how the labels look. The keys themselves run in the smoke test.
+- Tree tabs in a real window: the steps, folding, dragging and the menu. The tree itself has unit tests, and the native browser test
+  compiles.
+- Importing from a real browser, and from a bookmarks file. The smoke imports from a made-up Chrome profile. The page test for the
+  dialog was updated but not run, because it opens a window.
+- Hiding private details on the screen: in a real window, and with a real screen share. The rules, suggestions and window titles have
+  unit tests, and the native browser test compiles.
+- The [encrypted history](profile-isolation.md#history) with a real Keychain, one that refuses the key, a very large history and a
+  full disk. The smoke uses a test Keychain. A crash in the middle of a change has a unit test.
+- The [sandbox for listing and creating profiles](profile-isolation.md#listing-profiles-without-reading-them) from the chooser's
+  window, and with the real audit log. The program itself is tested in the sandbox.
+- Use per space in the resource overview, and tab sleep pausing a tab that was used, with a real page. The rules have unit tests and
+  the native browser test compiles.
+- Spaces on the new tab page in a real window. The smoke test shows one there, closes it and opens it again.
+- The spaces button in the toolbar of a real window, its menu, and moving tabs to a space. Tests cover what it says and lists; the
+  native browser test for moving tabs compiles.
 - The VPN's sign in the toolbar of a real window. Tests cover when it shows and what it says.
 - The [VPN](vpn.md) with a real provider, a change of network, sleep, and in real windows. The program was tried by hand with
   the [WireGuard server from the docs](vpn-server.md), in Docker on the same Mac, also with a restart of the server. The smoke
   runs a WireGuard server on the same Mac. It covers pages, Incognito, WebRTC, a server that stops answering, a program
   that ends, and a restart. Two profiles at the same time are tested only without windows.
+- The [Relay profile](relay-profile.md) on the real Tor network, with a person: start, a site, an onion site, DuckDuckGo's onion
+  address, a new circuit, a new identity and each kind of bridge. In real windows: the notice, the button and its menu, a new
+  security level, which the smoke saves and then starts by itself, the violet color, the questions
+  before a download or another app, the reminder before signing in, moving a window to another display, a display with one pixel
+  per point, and VoiceOver. Its values on two different Macs, the same fonts from macOS 13 to 26, and fonts that the user installed.
+  On 2027-01-01, the real Tor and `lyrebird` reached an obfs4 bridge that ran on the same Mac. The smoke uses a stand-in for the Tor network and watches every connection of the browser.
 - That WebRTC calls stay inside the proxy. A test covers the setting, not a call.
 - Firewall rules with a real call, a WebTransport server, a WebSocket or an extension. The smoke covers
   pages, requests of pages and whether a call finds addresses.
 - On screen: the **Activity** menu and its dialogs, the certificate **Connection** tab and warnings, the
   own rules and regional lists in Settings, the list of blocked sites in the address bar, the update
-  import dialog, the update notice, the battery and site storage columns, the new tab dashboard, the
+  import dialog, the update notice, the battery and site storage columns, the new tab page,
+  the glass look of Stainless pages in a window, the
   question before an unencrypted site in private modes, the list of allowed permissions with a real device
   in it, the warning for a held download in the toolbar, the proxy setting, the firewall rules and the
-  space prompts and menus.
+  space prompts and menus, and the bar that says why a profile opened Incognito after its settings were lost.
 - A breach check of the vault's passwords against the real Have I Been Pwned service.
 - With the vault's Touch ID prompt: opening a note, changing how the vault opens and deleting it in a
   real window. Also choosing one of its passwords in a login form, also one inside another site's page, its other rows there (unlock, add this site,
@@ -236,7 +277,7 @@ completed phase; see [the Phase 1 contract](phase-one.md#release-evidence).
 ## Scope
 
 Phase 1 retains ordinary Chromium browsing. Encrypted profiles, custom privacy modes, Tor,
-agents, enhanced DevTools, AI and clean-search transforms are later features, not current
+agents, enhanced DevTools, and AI are later features, not current
 privacy guarantees. Linux and Windows are later targets; mobile is outside v1. See the
 [roadmap](roadmap.md) for delivery phases and non-goals.
 

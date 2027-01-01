@@ -22,7 +22,7 @@ windows: run it only in the
 `./tools/stainless smoke APP` ([`tools/xtask/src/smoke.rs`](../tools/xtask/src/smoke.rs)).
 "Rust" tests run in `./tools/stainless test` and CI.
 
-## Architecture version 10
+## Architecture version 13
 
 ```mermaid
 flowchart LR
@@ -94,7 +94,7 @@ flowchart LR
 ```
 
 Every process inside the user account runs as the same macOS user. Only Chromium's child
-processes and the Stainless local worker are sandboxed. The browser process, the AppKit helper
+processes, the Stainless local worker, the VPN and Tor programs and the process that lists profiles are sandboxed. The browser process, the AppKit helper
 and the Rust runtime are trusted and can read every store shown. The
 [profile process and key boundaries](profile-isolation.md#process-and-key-boundaries) diagram
 is the detailed profile sub-view. Its "architecture version 4" counts revisions of that sub-view
@@ -110,8 +110,9 @@ only; this whole-system map has its own version.
 | Stainless local worker | Mojo `LocalWorker` with `ServiceSandbox=sandbox.mojom.Sandbox.kUtility` and `RequireContext=kBrowser`. Hosts fixed C ABI translation, OCR, speech and vision libraries; the vision library also runs [local summaries](local-services.md#local-page-and-search-result-summaries). One admitted job, not reused, killed above 2 GiB. | [`0017-sandboxed-local-runtime.patch`](../chromium/patches/0017-sandboxed-local-runtime.patch), [worker evidence](local-services.md#sandboxed-worker-evidence) |
 | Crashpad handler | Inherited Chromium crash capture. Uploads are denied; dumps stay local. | Inherited; [enforced paths](history-privacy.md#enforced-paths) |
 | `Stainless Updater.app` (Swift/AppKit) | Unsandboxed menu-bar app with no App Sandbox entitlements and no privilege escalation. Started by the default-root browser. Hosts the update menu and managed-profile chooser. | [`components/updater/macos/`](../components/updater/macos/), `tools/xtask/src/package.rs` |
-| `stainless-update` (Rust) | Unsandboxed and trusted. Short-lived update operations; a foreground supervisor per managed launch; cold backup, restore and rollback with file access to every root. Runs `hdiutil` and `diskutil` for Guest. | [`components/updater/src/`](../components/updater/src/), [`components/profiles/src/`](../components/profiles/src/) |
+| `stainless-update` (Rust) | Unsandboxed and trusted. Short-lived update operations; a foreground supervisor per managed launch; cold backup, restore and rollback with file access to every root. [Listing and creating profiles](profile-isolation.md#listing-profiles-without-reading-them) runs in a sandbox without the data of any profile. Runs `hdiutil` and `diskutil` for Guest. | [`components/updater/src/`](../components/updater/src/), [`components/profiles/src/`](../components/profiles/src/) |
 | `stainless-vpn` (Rust) | One for each connected profile, started by its browser. Puts itself in a Seatbelt sandbox before it reads anything: UDP to the VPN server, connections from this computer, name lookups, no files, no other programs, no outgoing TCP. Ends when the browser closes its input. | [`components/vpn/`](../components/vpn/) |
+| `stainless-tor` (Rust) | Only for a [Relay profile](tor-design.md). Connects it to a Tor on this Mac. In a Seatbelt sandbox before it contacts anything: only TCP to the port of that Tor and connections from this computer. No name lookups, no files, no other programs. It can also start a Tor of its own, which gets a separate sandbox: outgoing TCP and its own two folders. Only with bridges, that sandbox also opens for the `lyrebird` program of the Tor Project, for name lookups (WebTunnel) and for UDP (Snowflake). | [`components/tor/`](../components/tor/) |
 | Developer `./tools/stainless profiles` | The same Rust profile runtime from a checkout, for developers only. | `tools/xtask/src/profiles.rs` |
 
 ### IPC boundaries
@@ -135,7 +136,7 @@ only; this whole-system map has its own version.
 
 | Key or secret | Location | Used by | Protects | Does not protect |
 | --- | --- | --- | --- | --- |
-| `Stainless Safe Storage` / `Stainless KEY-ID` | Login Keychain, one item per persistent root, plus one per [rotation](profile-isolation.md#moving-to-a-new-key) ([per-root keys](profile-isolation.md#per-root-safe-storage-keys)) | Chromium OSCrypt in that root's browser process; the backup tool, after macOS asked the user | That root's encrypted values, such as cookies and saved passwords; Web Push state | History, bookmarks, preferences, sessions, Local State, caches, backups, snapshots. Same-user processes the Keychain trusts can still read the item. |
+| `Stainless Safe Storage` / `Stainless KEY-ID` | Login Keychain, one item per persistent root, plus one per [rotation](profile-isolation.md#moving-to-a-new-key) ([per-root keys](profile-isolation.md#per-root-safe-storage-keys)) | Chromium OSCrypt in that root's browser process; the backup tool, after macOS asked the user | That root's encrypted values, such as cookies and saved passwords; bookmarks; open and closed tabs; Web Push state | History, preferences, Local State, caches, backups, snapshots. Same-user processes the Keychain trusts can still read the item. |
 | `Stainless Safe Storage` / `Stainless` | Login Keychain, one per macOS user | Managed Incognito and Guest; roots that held data before per-root keys, to read old values only | Those sessions' values and old values not yet rewritten | The same, and it is shared by all of them |
 | `dev.stainless.browser.preview-updates` / `github-read-token` | Login Keychain, optional | `stainless-update` only, in zeroizing memory | Read-only GitHub access | Nothing about browsing. Never in arguments, feeds or logs. |
 | `Stainless Audit Log` / `app` | Login Keychain, one per macOS user, held by Apple's `security` tool | `stainless-update`, and any program of this user without a prompt | The [audit log](audit-log.md#storage), its evidence, its signing key and bundles encrypted for this Mac | Anything from a program running as this user. Never in arguments. |
@@ -145,14 +146,14 @@ only; this whole-system map has its own version.
 
 Per-root keys separate OSCrypt values only. Rotation rewrites stored values but keeps older keys
 for reading; nothing retires them yet. The [vault](vault-design.md#keys) has
-its own keys. No encrypted-database key exists. See
+its own keys. Each [encrypted history database](profile-isolation.md#history) has a random key, sealed with the OSCrypt key. See
 [key/data owners](profile-isolation.md#keydata-owners-and-deferred-protection).
 
 ### Data stores
 
 | Store | Location | Contents and protection | Writers |
 | --- | --- | --- | --- |
-| Original preview root | `~/Library/Application Support/Stainless` | Chromium `Local State` and `Default`/`Profile N` stores: history, bookmarks, cookies, passwords, preferences (including expiring [site compatibility overrides](site-compatibility.md)), sessions. Plaintext except OSCrypt values. Also `Stainless Threat Lists/`, each profile's `StainlessPushState` (OSCrypt), the root's `Stainless Startup Recovery` failed-startup count ([automatic Safe Mode](profile-isolation.md#automatic-safe-mode-after-repeated-failed-startups)) and its `Stainless Safe Storage Key` record ([per-root keys](profile-isolation.md#per-root-safe-storage-keys)). | Browser |
+| Original preview root | `~/Library/Application Support/Stainless` | Chromium `Local State` and `Default`/`Profile N` stores: history, bookmarks, cookies, passwords, preferences (including expiring [site compatibility overrides](site-compatibility.md)), sessions. Plaintext except OSCrypt values, [bookmarks and tabs](profile-isolation.md#bookmarks-and-tabs), and [history, site icons, top sites and shortcuts](profile-isolation.md#history). Also `Stainless Threat Lists/`, each profile's `StainlessPushState` (OSCrypt), the root's `Stainless Startup Recovery` failed-startup count ([automatic Safe Mode](profile-isolation.md#automatic-safe-mode-after-repeated-failed-startups)) and its `Stainless Safe Storage Key` record ([per-root keys](profile-isolation.md#per-root-safe-storage-keys)). | Browser |
 | Managed roots | `~/Library/Application Support/Stainless Profiles/profiles/p-ID/{data,cache}` | Same contents per root. Owner-only `0700` directories and `0600` files. | Browser; Rust runtime for create, restore and rollback |
 | Registry and locks | `Stainless Profiles/registry.json`, `registry.lock`, `profiles/p-ID/owner.lock` | IDs, plaintext labels, schema and compatibility floors. No browsing data or keys. | Rust runtime, updater |
 | Manual backups | `Stainless Profiles/backups/b-ID/` | Plaintext cold copies with a SHA-256 inventory | Rust runtime |
@@ -200,7 +201,7 @@ its own keys. No encrypted-database key exists. See
 | Shared audit bundle / the sender's secrets and the reader's Mac | Leak credentials from HAR files, logs or traces; pass off a changed bundle as genuine; attack the reader with a crafted file | Secrets hidden before storage and again before export; pictures left out unless included; Ed25519 signature over every hash; optional HPKE encryption; bounded reading in memory, nothing unpacked or run ([bundles](audit-log.md#bundles), `components/audit/src/bundle.rs`) | Rust `har_files_keep_their_structure_without_values`, `changed_bundles_are_refused`, `encrypted_bundles_open_only_for_their_recipients` | Secrets that look like ordinary text stay. A signature does not say who signed. |
 | Failed or interrupted update / profile data | Data loss or a broken app | Shared and exclusive `install.lock`, journal, snapshots of every registered root, health marker, rollback ([update boundaries](phase-one.md#update-and-rollback-boundaries)) | Rust `refuses_replacement_while_a_browser_holds_its_shared_lock`, `rolls_back_every_registered_root_and_its_browser_compatibility_floor`, `recovers_power_interruption_between_swap_and_journal_update`, `rejects_tampered_recovery_paths_without_touching_app`; opt-in `components/updater/tests/release_payload.rs` | The marker proves a responsive launch, not full health. Installed N-to-N+1 and clean-host recovery are unverified. #6, #37 |
 | Supply chain / Chromium, depot_tools, Rust, native and fixture sources | Stale or tampered upstream inputs | Pins in `chromium/manifest.json`; `security-status` checks official Mac Stable metadata and source `VERSION`; patch-check refuses extra edits; locked `Cargo.lock`; local-service inputs pinned by SHA-256 in `chromium/services-inputs.json` with advisory checks; Push fixture pinned with its own `cargo audit` ([sources and pins](build-macos.md#sources-caches-and-pins)) | CI `cargo audit --deny warnings` ([CI](build-macos.md#continuous-integration)); Rust `requires_a_complete_unambiguous_official_source_version`, `refuses_missing_wrong_channel_or_oversized_upstream_evidence`, `accepts_overlapping_patches_and_rejects_extra_edits`; `tests/local_services_test.py` (`test_upstream_advisory_ranges_fail_closed_at_patch_boundaries`, `test_verified_tree_preserves_and_rejects_local_source_edits`) | Trust in Chromium's source hosting and DEPS, crates.io, GitHub and the build host. Builds are repeatable, not bit-for-bit reproducible or SLSA. #6, #26, #5 |
-| Local unprivileged same-user process / every store | Read or change profiles, backups, snapshots, registry, model cache or updater state; run the bundled helper | None beyond macOS user separation. Owner-only permissions and no-follow checks stop accidental aliasing, not same-user access ([versioned ownership](profile-isolation.md#versioned-ownership)). OSCrypt values need the Keychain item. | No automated test: this boundary does not exist. `rejects_aliases_corrupt_registries_and_missing_registry_reinitialization` covers aliasing only. | Full access to plaintext stores, backups, snapshots and crash dumps, including changing data and inventories together. Keychain items are per user. #4, #11 |
+| Local unprivileged same-user process / every store | Read or change profiles, backups, snapshots, registry, model cache or updater state; run the bundled helper | None beyond macOS user separation. Owner-only permissions and no-follow checks stop accidental aliasing, not same-user access ([versioned ownership](profile-isolation.md#versioned-ownership)). OSCrypt values, bookmarks, tabs and history need the Keychain item. | No automated test: this boundary does not exist. `rejects_aliases_corrupt_registries_and_missing_registry_reinitialization` covers aliasing only. | Full access to plaintext stores, backups, snapshots and crash dumps, including changing data and inventories together. Keychain items are per user. #4, #11 |
 | Another managed profile / its live storage | One root reads or writes another | Separate root, cache and browser process; exclusive `owner.lock`; derived launch paths; metadata-only registry ([profile boundaries](profile-isolation.md#process-and-key-boundaries)). Each new root's OSCrypt values use its own Keychain item, chosen only from the root's record, never from a launch argument (`0048-per-root-safe-storage-keys.patch`). Roots on the shared item move to their own key and their stored values are rewritten (`0054-safe-storage-key-rotation.patch`) | Rust `owns_distinct_browser_processes_roots_and_caches_until_exit_and_blocks_downgrades`, `persists_only_profile_metadata_and_rejects_future_registries_without_rewriting_them`, `native_supervisors_route_standard_and_fresh_incognito_and_hold_installation_ownership`; `stainless_privacy_unittests` `StainlessSafeStorageKeyTest.EachRootUsesItsOwnKeychainItem`, `MalformedKeyIdNeverFallsBackToShared`, `RotatedRootReadsOldAndWritesNew`, `RefusedKeysNeverFallBackOrLookLost`, `StainlessKeyRotationTest.*`, `StainlessSafeStorageRecordTest.*`; `StainlessFreshRootSafeStorageKeyBrowserTest.*`, `StainlessRecordedSafeStorageKeyBrowserTest.UsesTheRecordedKeyOnly`, `StainlessLegacyRootSafeStorageKeyBrowserTest.MovesToItsOwnKeyOnce`; smoke `check_live_storage_denial`: no sandboxed child can read or change another live root ([method and limits](profile-isolation.md#live-storage-denial-between-roots)); `tests/browser_sandbox_test.py` | Sandboxed children are denied another root; the browser processes are not. Same-user browser processes can read each other's files and request any item the Keychain lets Stainless read. Roots created earlier still need the shared item to read old values. Non-Guest crash dumps share the default root. #4, #7 |
 | Guest and managed Incognito / session leftovers | Private data persists after exit | Managed Incognito: fresh forced-Incognito root, removed after exit. Guest: root, cache, temp files and crash dumps on a hidden RAM disk; downloads and file writes blocked; ejected on exit ([memory-only Guest](profile-isolation.md#memory-only-guest), `0034-memory-only-guest-mode.patch`, `components/profiles/src/guest.rs`) | Rust `guest_keeps_its_whole_root_in_memory_and_erases_it_on_exit`, `guest_ejects_volumes_left_by_a_dead_supervisor_but_keeps_possibly_live_ones`, `managed_incognito_transfers_only_an_explicit_url_and_discards_its_separate_root`, `native_guest_needs_no_profile_runs_from_a_ram_disk_and_erases_it_on_exit`; `StainlessModePolicyMatrixBrowserTest.EnforcesItsMatrixRow/*` (history, extensions, passwords, downloads, Save as PDF, file writes); smoke `check_managed_incognito`, `check_managed_guest` | Incognito files can survive a crash or power loss, and its downloads persist. Swap, clipboard, screenshots and macOS usage records are outside. Chromium's in-root Incognito window shares its root. #7 |
 | Malicious PDF, image, audio or text / local runtime | Exploit native parsers, exhaust memory, inject instructions | Parsing and inference in the sandboxed worker, off by default and unavailable in private profiles; model bytes hashed before parsing; image dimensions checked before allocation; one job, 60-second deadline, 2 GiB kill ([worker evidence](local-services.md#sandboxed-worker-evidence)) | `StainlessLocalWorkerBrowserTest.UtilityRejectsOversizedImageBeforeModelParsing` (also asserts `sandbox_check` on the worker), `GlobalQueueIsBoundedAndDoesNotCollectQueuedPixels`, `NavigationCancelsAdmissionAndRejectsLatePreparation`, `ExcludedProfileCannotUseEnabledRegularProfileFeature`; manual `StainlessImageDescriptionsBrowserTest.MANUAL_InImageInstructionsRemainPassiveAndTransient` | Memory-unsafe C/C++ libraries are contained only by Chromium's generic utility sandbox. The Mojo interface is not versioned. The browser trusts returned text. #23, #40, #4 |
@@ -231,7 +232,7 @@ These actors have no runtime surface in current source. Nothing below is a mitig
 | Cloud AI providers and AI context sharing | Not implemented; gated by #23 and #24. Only the consented local models above exist. |
 | Extension capability runtime and package verification | Not implemented; gated by #16, with MV3 review in #15. |
 | Credential vault and scoped secret handles | Started in #11: a [vault](vault.md) for notes with its own sandboxed worker process, following the reviewed [design](vault-design.md). No passwords, filling or agent access yet. |
-| Tor Proxy and Hardened Onion | Not implemented; gated by #14. |
+| [Relay profile](relay-profile.md) through Tor | Built, as experimental. Open are a review by someone from outside and some months in previews without a leak ([design](tor-design.md), #14). |
 
 ## Out of scope
 
@@ -250,16 +251,15 @@ This page covers #4's first two acceptance criteria. Still open:
   another live root, and a test shows that another root's key cannot decrypt OSCrypt values.
   The browser processes are unsandboxed, so between them separate roots remain a routing and
   ownership boundary.
-- Encryption at rest for profile-sensitive stores (SQLCipher or application encryption with
-  platform cryptography), retiring old Safe Storage keys after a rotation and migration from the plaintext preview root.
+- Encryption at rest for the other profile stores ([what is still plain](profile-isolation.md#history)), retiring old Safe Storage keys after a rotation and migration from the plaintext preview root.
 - The vault's passwords, filling and agent handles (#11). Its worker is isolated, overwrites its keys and turns off
   its crash dumps.
-- A sandboxed metadata-only coordinator that cannot request plaintext browsing or vault data.
-  The registry and chooser requests are metadata-only by shape, but the Rust runtime and updater
-  still have full file access.
+- A sandboxed metadata-only coordinator for windows, updates and links too. Listing and creating profiles
+  [is sandboxed](profile-isolation.md#listing-profiles-without-reading-them); launches, backups, restores and updates still
+  have full file access.
 - Security-sensitive Rust components as sandboxed utility processes behind versioned Mojo IPC
-  with peer identity bound to each connection. No Rust code runs sandboxed today; the local
-  worker is C/C++ behind an unversioned interface.
+  with peer identity bound to each connection. The VPN and Tor programs
+  are in a Seatbelt sandbox, but speak JSON over pipes; the local worker is C/C++ behind an unversioned interface.
 - Installed-app checks of sandboxing, site isolation and certificate validation
   ([release evidence](phase-one.md#release-evidence)).
 
@@ -287,3 +287,6 @@ This page covers #4's first two acceptance criteria. Still open:
 | 8 | 2026-12-25 | The browser starts the updater's helper to record a changed privacy setting, from a fixed set of values without sites (patch 0064) |
 | 9 | 2026-12-27 | Encrypted backup files that the user saves anywhere |
 | 10 | 2026-12-27 | Backup files include the profile's Safe Storage keys, and a restore adds them to the Keychain |
+| 11 | 2026-12-31 | Bookmarks and tabs are only saved encrypted with the root's Safe Storage key |
+| 12 | 2026-12-31 | History, site icons, top sites and shortcuts are encrypted databases with their own sealed keys (patch 0181) |
+| 13 | 2026-12-31 | The process that lists or creates managed profiles is in a Seatbelt sandbox without their data and the network |
