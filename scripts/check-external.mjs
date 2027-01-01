@@ -7,7 +7,7 @@ const directory = fileURLToPath(new URL("../dist/", import.meta.url));
 const timeout = 20_000;
 const attempts = 4;
 // Sites that answer browsers but refuse CI servers with a 403. Any other error still fails.
-const refusesServers = new Set(["easylist.to", "gitlab.torproject.org"]);
+const refusesServers = new Set(["easylist.to", "gitlab.torproject.org", "www.ecosia.org"]);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Slow pages and dropped connections get another try with more time.
