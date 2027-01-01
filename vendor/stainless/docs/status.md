@@ -190,6 +190,8 @@ Open for the current source:
   rules for Google, DuckDuckGo and Ecosia on their real pages, which ask a test browser to prove that it is human.
 - A changed privacy setting reaching the audit log of an installed app. Both halves have tests; test
   browsers never write to the real log.
+- [Third parties kept apart](profile-isolation.md#managed-browsing-modes) on real websites with embedded sign-ins, and the icon
+  that allows them in the address bar of a real window. The smoke uses synthetic sites.
 - A SOCKS5 or HTTPS proxy, and a proxy that asks for a password. The smoke uses an HTTP proxy.
 - Stainless Search with a SearXNG instance at a real onion address, and through Tor with a certificate that the user added.
   The smoke uses a synthetic SOCKS server. Tried by hand on 2026-12-30: Wikipedia through the real Tor network, an onion
@@ -201,11 +203,35 @@ Open for the current source:
 - [`stainless://` addresses](internal-urls.md) in the address bar of a real window: suggestions, copying, link previews, and
   commands such as `stainless://restart`. The smoke opens the pages and compares the address that they get; browser tests cover the
   rest but open windows.
+- Moving a tab to Incognito and back from its menu. When it is offered has unit tests, and the native browser test for what goes along
+  compiles.
+- Running macros from the command palette. Reading and saving them is tested, and the native browser test compiles.
+- Vim keys with a real keyboard, other keyboard layouts, and how the labels look. The keys themselves run in the smoke test.
+- Tree tabs in a real window: the steps, folding, dragging and the menu. The tree itself has unit tests, and the native browser test
+  compiles.
+- Importing from a real browser, and from a bookmarks file. The smoke imports from a made-up Chrome profile. The page test for the
+  dialog was updated but not run, because it opens a window.
+- Hiding private details on the screen: in a real window, and with a real screen share. The rules, suggestions and window titles have
+  unit tests, and the native browser test compiles.
+- The [encrypted history](profile-isolation.md#history) with a real Keychain, one that refuses the key, a very large history and a
+  full disk. The smoke uses a test Keychain. A crash in the middle of a change has a unit test.
+- The [sandbox for listing and creating profiles](profile-isolation.md#listing-profiles-without-reading-them) from the chooser's
+  window, and with the real audit log. The program itself is tested in the sandbox.
+- Use per space in the resource overview, and tab sleep pausing a tab that was used, with a real page. The rules have unit tests and
+  the native browser test compiles.
+- Spaces on the new tab page in a real window. The smoke test shows one there, closes it and opens it again.
+- The spaces button in the toolbar of a real window, its menu, and moving tabs to a space. Tests cover what it says and lists; the
+  native browser test for moving tabs compiles.
 - The VPN's sign in the toolbar of a real window. Tests cover when it shows and what it says.
 - The [VPN](vpn.md) with a real provider, a change of network, sleep, and in real windows. The program was tried by hand with
   the [WireGuard server from the docs](vpn-server.md), in Docker on the same Mac, also with a restart of the server. The smoke
   runs a WireGuard server on the same Mac. It covers pages, Incognito, WebRTC, a server that stops answering, a program
   that ends, and a restart. Two profiles at the same time are tested only without windows.
+- The [Relay profile](relay-profile.md) on the real Tor network, with a person: start, a site, an onion site, DuckDuckGo's onion
+  address, a new circuit and a new identity. In real windows: the notice, the button and its menu, the violet color, the questions
+  before a download or another app, the reminder before signing in, moving a window to another display, a display with one pixel
+  per point, and VoiceOver. Its values on two different Macs, the same fonts from macOS 13 to 26, and fonts that the user installed.
+  The smoke uses a stand-in for the Tor network and watches every connection of the browser.
 - That WebRTC calls stay inside the proxy. A test covers the setting, not a call.
 - Firewall rules with a real call, a WebTransport server, a WebSocket or an extension. The smoke covers
   pages, requests of pages and whether a call finds addresses.
