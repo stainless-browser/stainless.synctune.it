@@ -104,7 +104,12 @@ stays visible, and so does the speed of the Mac.
 
 One choice for the whole profile, which starts it anew: **Standard**; **Safer**, without scripts on pages without HTTPS, without
 the fast script compiler and with media only on a click; **Safest**, without scripts at all. A level can be seen by sites, so
-the page says that Standard has the largest group. Exceptions for single sites come later, if at all.
+the page says that Standard has the largest group.
+
+In Safest, the user can allow scripts on single sites, in memory only. This makes the user easier to recognize, so the app says it
+before each one and next to the list. An exception follows the site in the address bar, and needs HTTPS or an onion address. It is one
+more value in the built-in policy, because a policy cannot be overridden by a site setting. Safer has no exceptions:
+it already runs scripts wherever one would be possible.
 
 The choice is in a small file next to Tor's folder, because the profile itself is erased. Built-in policies apply it, and a
 feature of the page engine for media. If the file cannot be read, the profile has
@@ -156,7 +161,8 @@ Tor 0.4.9.18 (GPL-3.0 in this build) in the Tor Expert Bundle 16.0.4, and Arti 2
 - For a new version: check the signature of the archive with the Tor Browser signing key
   (`EF6E 286D DA85 EA2A 4BA7 DE68 4E2C 6E87 9329 8290`), put version, addresses and SHA-256 of the archive and of the three
   sources into [`bundle.json`](../components/tor/bundle.json), and run
-  `cargo test -p xtask the_pinned_program_runs -- --ignored`.
+  `cargo test -p xtask the_pinned_program_runs -- --ignored`. Compare `TARGETS` in [`ask.rs`](../components/tor/src/ask.rs) with
+  `extensions.torlauncher.bridgedb_targets` of the same Tor Browser.
 - **A security update of Tor needs a Stainless release within days.** This is a lasting duty. If a Tor version is
   known to be unsafe, the profile says so.
 - Tor runs in a sandbox: its own folder, outgoing TCP, and nothing else of yours. It looks up no names at this Mac.
@@ -205,7 +211,8 @@ devices in the local network, signing in through macOS or Kerberos, and backgrou
 Saving a whole page, a PDF or through the File System Access API is blocked, because these have no question of their own. A proxy
 from a policy leaves the profile without a network.
 
-**What still connects directly:** updates of Stainless and the lists of dangerous sites. They belong to no profile and
+**What still connects directly:** the request for [bridges](#bridges), only after a click, and updates of Stainless and the lists
+of dangerous sites. The last two belong to no profile and
 carry nothing about it. They show that this address uses Stainless, not what a Relay profile does.
 
 ## With other features
@@ -219,7 +226,7 @@ carry nothing about it. They show that this address uses Stainless, not what a R
 | Local AI | What runs inside Stainless works. Another AI program on this Mac cannot be reached, because no other program can. Cloud AI does not exist in Stainless. If it comes, it is off here |
 | Agents and developer interception | Refused |
 | [Firewall](firewall.md) | No own rules, because a site can notice them |
-| Settings | Only the level, bridges and an own Tor. They are the same each time it opens |
+| Settings | Only the level, bridges and an own Tor. They are the same each time it opens. Scripts on single sites count until it closes |
 | Audit log | Nothing, as for Guest and Incognito: a record would show when you browse |
 
 ## What you see
@@ -242,8 +249,8 @@ Where Tor is blocked, a bridge is a way in that is not public. Three steps:
 
 1. Paste a bridge that you were given (done): plain, obfs4, WebTunnel or Snowflake.
 2. Pick a kind that comes with Tor (done): obfs4 or Snowflake. Tor comes with no WebTunnel bridges.
-3. Ask the Tor Project's service for a bridge that works in your country. It has no published rules for other apps, so
-   we ask first.
+3. Ask the Tor Project's service for a bridge that works in your country (done). It has no published rules for other apps, and
+   nobody has asked the Tor Project yet. The maintainer chose to build it before that.
 
 Whoever runs a bridge sees your address and that you use Tor, not the sites. The page says this before one is used. Bridges are secrets:
 encrypted on disk, never in logs, exports or sync.
@@ -253,13 +260,20 @@ encrypted on disk, never in logs, exports or sync.
 - The helper checks the form of each bridge, because they become lines in the configuration of Tor. Tor gets them through its
   standard input, not as arguments, which other programs could read. Its log is off, because errors name bridges.
 - Tor writes its bridges into its data folder. With bridges, that folder is on the RAM disk of the profile.
+- For the request, the helper starts `lyrebird` alone in a sandbox of its own: outgoing TCP and name lookups. Tor does not run then.
+  The helper speaks TLS with `bridges.torproject.org` through it, so `lyrebird` and the content network in front see no content.
+  It trusts a fixed list of certificate authorities, not the Keychain, where someone may have added one. The browser process
+  opens no connection.
+- The [service](https://gitlab.torproject.org/tpo/anti-censorship/rdsys/-/blob/main/doc/moat.md) gets the country, if the user
+  chose one, and the kinds that Stainless knows. Nothing says that it is Stainless, but the form of the connection can show it.
+- The page gets the kind and the number of the suggestions, not the bridges.
 - The browser encrypts them with its key in the Keychain. If that fails, Tor does not start.
 
 ## Compared with the issue
 
 The issue asks for two modes: a convenient one, and a hardened one that hides identity. The review chose one mode that does both.
-What the hardened one was meant to have is in this design, and so are its limits. Exceptions per site,
-several search engines with onion addresses, removing hidden data from downloads, and opening from a workspace stay open.
+What the hardened one was meant to have is in this design, and so are its limits. Exceptions exist
+only for scripts in Safest. Several search engines with onion addresses, removing hidden data from downloads, and opening from a workspace stay open.
 
 **The mark "experimental" stays until**
 
