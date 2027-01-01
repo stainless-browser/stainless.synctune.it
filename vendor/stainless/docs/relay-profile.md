@@ -27,6 +27,55 @@ A click on the button opens a menu:
 - **New circuit for this site** loads the page again through other computers of the Tor network. It also ends what other tabs
   are loading at that moment.
 - **New identity** closes all Relay windows, erases the profile and opens an empty one.
+- **Relay settings** opens `stainless://relay`, with the security level and the connection.
+
+## Security levels
+
+| Level | What changes |
+| --- | --- |
+| Standard | Nothing. Websites work as described below |
+| Safer | No scripts on pages without HTTPS, except onion addresses. Other scripts run slower, because the fast compiler is off, and WebAssembly is missing. Sound and video load only when you start them |
+| Safest | No scripts at all, and sound and video as above. Many websites do not work |
+
+**Websites can tell which level you use.** Most people use Standard, so it hides you best among others. The other levels leave
+less to attack.
+
+A level counts for the whole profile.
+
+In Safer, the page in the address bar decides. An onion page without HTTPS can still load scripts from other sites without HTTPS.
+
+## Bridges
+
+Without a bridge, your network can see that you use Tor, and some networks block it. A bridge is another way in. Choose one in the
+Relay settings:
+
+| Choice | What it is |
+| --- | --- |
+| Public bridges (obfs4) | Come with Tor and make it look like random data. Their addresses are public, so some networks block them |
+| Snowflake | Goes through the browsers of volunteers and looks like a video call. Slower, but hard to block |
+| Bridges that I was given | obfs4, WebTunnel, Snowflake or plain ones, one in each line, for example from [bridges.torproject.org](https://bridges.torproject.org/). Nobody else should get them, or they are blocked too |
+
+**Whoever runs the bridge sees your address and that you use Tor**, but not which websites you visit. A bridge makes Tor harder to
+notice, not impossible.
+
+Bridges that you enter are encrypted on your Mac, and the page shows only how many there are. If they cannot be read, nothing
+connects: Tor without them would show your network what you wanted to hide. Erasing the browser's item in the macOS Keychain has
+this effect. Enter the bridges again then.
+
+With a bridge, Tor's own folder is on the RAM disk too, because Tor writes its bridges there. So each start takes longer.
+
+## Your own Tor
+
+Stainless has the Tor Project's program in it. If Tor already runs on your Mac, choose **My own Tor on this Mac** in the Relay
+settings and enter its SOCKS port: usually 9050, or 9150 for the one in Tor Browser.
+
+Stainless still keeps websites on separate circuits and refuses a program that is not Tor. But it cannot tell whether that Tor is
+up to date, and the button shows no percent while it starts. Keeping it running and safe is up to you. Only a Tor on the same Mac works.
+
+## Changing the settings
+
+Saving closes all Relay windows, erases the profile and opens an empty one. If the saved settings cannot be read, no page loads and
+scripts are off, until you save them again on `stainless://relay`.
 
 ## What is different
 
@@ -41,7 +90,7 @@ A click on the button opens a menu:
 
 ## What stays on your Mac
 
-The profile is on a RAM disk, like [Guest](profile-isolation.md#memory-only-guest). Closing its last window erases it. Two things
-stay: files that you saved, and Tor's own folder at `~/Library/Application Support/Stainless Profiles/relay/tor`. It has Tor's
+The profile is on a RAM disk, like [Guest](profile-isolation.md#memory-only-guest). Closing its last window erases it. Three things
+stay: files that you saved, the Relay settings in `settings.json`, and, without a bridge, Tor's own folder next to it at `~/Library/Application Support/Stainless Profiles/relay/tor`. It has Tor's
 choice of its first computer and a list of the network, but no sites. It does show that you used a Relay profile, and roughly when.
 Without a Relay profile open, you can delete it. Tor then chooses anew, which is less safe if done often.
